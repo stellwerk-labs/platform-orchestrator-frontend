@@ -1,35 +1,14 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, App, Button, Card, Space, Typography } from 'antd';
 
 import { MaintenanceDrainStatus } from './MaintenanceDrainStatus';
-import {
-  deploymentSettingsPath,
-  getDeploymentSettings,
-  maintenanceStatusPath,
-  putDeploymentSettings,
-  settingsErrorMessage,
-} from './settingsApi';
 import { SettingsError } from './SettingsError';
+import { useDeploymentSettings } from './useDeploymentSettings';
 
 export const MaintenanceSettingsCard = ({ canWrite }: { canWrite: boolean }) => {
-  const client = useQueryClient();
-  const { modal, message } = App.useApp();
-  const query = useQuery({
-    queryKey: [deploymentSettingsPath],
-    queryFn: getDeploymentSettings,
-    refetchInterval: 10_000,
-  });
-  const save = useMutation({
-    mutationFn: putDeploymentSettings,
-    onError: (error) => void message.error(settingsErrorMessage(error)),
-    onSuccess: (value) => {
-      client.setQueryData([deploymentSettingsPath], value);
-      void client.invalidateQueries({ queryKey: [maintenanceStatusPath] });
-      void message.success(
-        value.enabled ? 'Maintenance mode enabled.' : 'Maintenance mode disabled.',
-      );
-    },
-  });
+  const { modal } = App.useApp();
+  const { query, save } = useDeploymentSettings((saved) =>
+    saved.enabled ? 'Maintenance mode enabled.' : 'Maintenance mode disabled.',
+  );
   if (query.isPending) return <Card title={'Maintenance mode'} loading />;
   if (query.isError)
     return <SettingsError error={query.error} retry={() => void query.refetch()} />;
