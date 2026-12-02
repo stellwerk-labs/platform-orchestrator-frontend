@@ -1,6 +1,5 @@
 # Worklog
 
-
 ## 2026-11-12: Console maintenance state and catalogue filters
 
 - Implemented the requested local change with targeted tests and documentation. Independent planning, green and final clean-code reviews passed after correcting partial-summary availability and removing an unsupported mTLS mount example.
@@ -10,11 +9,9 @@
 
 Replaced obsolete online-feed controls with Infracost enablement/customer key, defaults off. Focused11tests, TypeScript, full lint, independent reviews and actual IAM/DP/CP/PG/Vault browser cycle passed. No publication or deployment.
 
-
 ## Managed deployment logs, 2026-11-13
 
 ReplacedmanualkeyUIwithautomaticmanagedreads;18actualHTTP/DOMtestspass, fullTypeScript+ESLint passedbeforecuratedgeneration, generatedcontractfromactualDPsource; no new dependencies.
-
 
 ## Logs toolbar layout, 2026-11-13
 
@@ -41,16 +38,13 @@ text, links, file hashes and applicable generator templates; the full functional
 suite was not rerun because the qualified application code is unchanged.
 See DECISIONS.md and LEARNINGS.md for scope and documentation maintenance guidance.
 
-
 ## 2026-11-25: Providers search browser contract
 
 Aligned the existing Providers browser case with the accessible search control and broad search semantics. Retained its inputs, added a narrowing check with the expected provider source, and kept the clear-search check. No application, dependency or configuration change; focused browser verification and normal full hosted qualification are separate.
 
-
 ## 2026-11-25: Forward Console pipeline candidate
 
 Prepared the rc2 README entry and new release note after the reviewed, signed Providers search regression update. The old rc1 note and application runtime remain unchanged. Normal hosted tests, reproducibility and original-public artifact verification remain required before distribution completion.
-
 
 ### CSS image URL validation
 
@@ -59,3 +53,9 @@ Corrected the CSS image URL delimiter and extended the existing image-scanning r
 ### Prepare Console RC3 metadata
 
 Prepared the forward candidate header and README link for the reviewed embedded-image parser correction. Existing RC2 notes and product runtime, build inputs and dependencies are unchanged.
+
+## 2026-12-02: Job Runner retirement card
+
+- Base `v1.8.0-rc.3`. 2 refactor commits renamed the deployments resource, made its PUT partial (pinned by a new maintenance-card test that passes before and after) and moved its query and save into `useDeploymentSettings`. The feature commit adds `JobRunnerRetirementCard`, `RemainingJobRunners`, the API fields and 7 tests; each test failed against a deliberate break of the component.
+- Clean-code reviews ran at planning, at green and before the feature commit; their changes: preview in its own file, shared hook, 30 s preview refresh, accurate consequence copy, dialog checked while open, and a hand-over hint that points to the checks in `octl environments hand-over-runner --help`.
+- Format, ESLint, TypeScript and the Settings tests pass; a backend-free browser check showed both states and the confirmation. The Data Plane, Control Plane and chart parts are built in parallel, so there was no live run. See DECISIONS.md and LEARNINGS.md.

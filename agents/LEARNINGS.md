@@ -1,6 +1,5 @@
 # Learnings
 
-
 ## 2026-11-12: qualification boundaries
 
 - A paginated first page cannot prove version absence. Complete catalogue summaries require version-read permission, not just catalogue read access.
@@ -9,7 +8,6 @@
 ## 2026-11-13: Infracost Administration
 
 Mutation errors retain only safe status/message metadata. Clear fields on success, error and Reload; unchanged query data may be structurally shared, so an effect alone is insufficient.
-
 
 ## Managed deployment logs, 2026-11-13
 
@@ -32,16 +30,13 @@ Customer guidance must avoid internal experiment history and private environment
 For generated documentation, preserve notices in the source templates while retaining
 dynamic schemas, examples and imports.
 
-
 ## 2026-11-25: Providers search browser contract
 
 A shared toolbar can change a field placeholder and broaden search to descriptions and types. Use its explicit accessible role/name and include a query that genuinely narrows the existing fixtures to the correct result.
 
-
 ## 2026-11-25: Forward Console pipeline candidate
 
 When an ordinary source gate finds a stale browser expectation after tag creation, retain that public identity and qualify a forward candidate. Keep the correction scoped to the actual supported UI contract and its existing regression case.
-
 
 ### CSS image URL validation
 
@@ -50,3 +45,9 @@ Embedded images occur in both quoted markup and unquoted CSS URLs. Regression co
 ### Scope candidate metadata to the corrected source
 
 Keep the candidate header and documentation entry aligned with the corrected release controls. A documentation edit alone does not invalidate product qualification.
+
+## 2026-12-02: Job Runner retirement card
+
+- The app's QueryClient sets `refetchOnWindowFocus: false` and a 60 s `staleTime`, while card tests use `staleTime: Infinity`. A query that must follow changes made elsewhere needs its own `refetchInterval`.
+- antd `message` toasts repeat card texts; assert alerts with their full text, not a prefix.
+- `apps/main/scripts/platform-settings-live_test.mjs --build <dir>` bundles the Configuration page. Serving that bundle with fixture JSON from a small Playwright script gives a backend-free visual check.

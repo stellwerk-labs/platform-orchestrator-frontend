@@ -1,6 +1,5 @@
 # Decisions
 
-
 ## 2026-11-12: Console maintenance state and catalogue filters
 
 - Preserve existing permissions, confirmation and default behavior. PostgreSQL TLS is opt-in through `DATABASE_SSLMODE`; use existing driver and certificate mechanisms.
@@ -10,11 +9,9 @@
 
 Use a write-only password field plus presence-only readback. Omitted key preserves; explicit removal requires estimates off. Enablement is captured for new executions; key rotation affects fresh dispatches.
 
-
 ## Managed deployment logs, 2026-11-13
 
 Use automatic native-cookie log reads with dedicated org/environment deployment_logs_read, preserving explicitlegacyclientmode only inCLI. No browser keyinput/cache/replay; managedplaintextqueryneverfallsbacktociphertext.
-
 
 ## Logs toolbar layout, 2026-11-13
 
@@ -35,16 +32,13 @@ Preserve direct Apply as the built-in default; publishing a recipe alone changes
 This documentation correction changes no runtime, schema, dependency or RC version
 and does not invalidate the existing functional qualification.
 
-
 ## 2026-11-25: Providers search browser contract
 
 Use the existing accessible name for the Providers search field in its browser regression. Preserve provider fixtures and verify description-aware matches, narrowing to a provider type and clearing search; application behavior is unchanged.
 
-
 ## 2026-11-25: Forward Console pipeline candidate
 
 Preserve the earlier public candidate tag and note. Use the forward rc2 identity after the reviewed browser-test correction while retaining application, dependency and configuration bytes. Documentation availability maintenance retains product qualification.
-
 
 ### CSS image URL validation
 
@@ -53,3 +47,12 @@ Recognize the closing parenthesis of an unquoted CSS image URL as a delimiter, w
 ### Preserve immutable candidate versions
 
 A release-control correction after a reserved candidate gets a forward candidate version. Previously reserved source, tags and release notes remain unchanged.
+
+## 2026-12-02: Job Runner retirement card
+
+- One card in Administration > Configuration, after Maintenance mode. The owner decided that retiring is an operator action, one-way and without precondition, so the Retire button never waits for the preview (loading, failed or truncated); only missing write permission or a pending save disables it.
+- Both cards read and save the Data Plane resource through `useDeploymentSettings`, one query, so they never show different revisions. The resource is named `DeploymentSettings` now that it carries more than maintenance mode; writes send a partial change and `job_runners_retired` is typed `true` only.
+- The confirmation uses the Console's existing pattern for irreversible actions (`modal.confirm` with a danger OK button, as for retiring a pipeline version); no typed confirmation.
+- The preview polls every 30 s: the app disables refetch on window focus, and operators hand Environments over in a terminal.
+- The hand-over command shows `--org <organization>`, because octl needs an organization and the list spans all of them.
+- Request assertions use msw, as `react-query.md` prescribes for mutations.
