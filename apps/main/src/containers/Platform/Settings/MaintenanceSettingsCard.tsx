@@ -3,10 +3,10 @@ import { Alert, App, Button, Card, Space, Typography } from 'antd';
 
 import { MaintenanceDrainStatus } from './MaintenanceDrainStatus';
 import {
-  getMaintenance,
-  maintenancePath,
+  deploymentSettingsPath,
+  getDeploymentSettings,
   maintenanceStatusPath,
-  putMaintenance,
+  putDeploymentSettings,
   settingsErrorMessage,
 } from './settingsApi';
 import { SettingsError } from './SettingsError';
@@ -15,15 +15,15 @@ export const MaintenanceSettingsCard = ({ canWrite }: { canWrite: boolean }) => 
   const client = useQueryClient();
   const { modal, message } = App.useApp();
   const query = useQuery({
-    queryKey: [maintenancePath],
-    queryFn: getMaintenance,
+    queryKey: [deploymentSettingsPath],
+    queryFn: getDeploymentSettings,
     refetchInterval: 10_000,
   });
   const save = useMutation({
-    mutationFn: putMaintenance,
+    mutationFn: putDeploymentSettings,
     onError: (error) => void message.error(settingsErrorMessage(error)),
     onSuccess: (value) => {
-      client.setQueryData([maintenancePath], value);
+      client.setQueryData([deploymentSettingsPath], value);
       void client.invalidateQueries({ queryKey: [maintenanceStatusPath] });
       void message.success(
         value.enabled ? 'Maintenance mode enabled.' : 'Maintenance mode disabled.',
@@ -42,7 +42,7 @@ export const MaintenanceSettingsCard = ({ canWrite }: { canWrite: boolean }) => 
         : 'New deployment requests will be accepted again.',
       okText: enabled ? 'Enable maintenance' : 'Resume deployments',
       onOk: () =>
-        save.mutateAsync({ enabled, revision }).then(
+        save.mutateAsync({ change: { enabled }, revision }).then(
           () => undefined,
           () => undefined,
         ),

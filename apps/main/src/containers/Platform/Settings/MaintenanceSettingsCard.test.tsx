@@ -2,10 +2,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from 'antd';
+import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { server } from '@src/testing-utils/mswServer';
+
 import { MaintenanceSettingsCard } from './MaintenanceSettingsCard';
-import { maintenancePath, maintenanceStatusPath } from './settingsApi';
+import { deploymentSettingsPath, maintenanceStatusPath } from './settingsApi';
 
 const clients: QueryClient[] = [];
 afterEach(() => {
@@ -15,7 +18,7 @@ afterEach(() => {
 const renderCard = (enabled: boolean, canWrite = true) => {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
   clients.push(client);
-  client.setQueryData([maintenancePath], { enabled, revision: 7 });
+  client.setQueryData([deploymentSettingsPath], { enabled, revision: 7 });
   client.setQueryData([maintenanceStatusPath], {
     enabled,
     revision: 7,
@@ -52,5 +55,23 @@ describe('maintenance button', () => {
   it('keeps the visible state read-only without write permission', () => {
     renderCard(true, false);
     expect(screen.getByRole('button', { name: 'Maintenance mode ON' })).toBeDisabled();
+  });
+
+  it('sends only the confirmed state for the revision it shows', async () => {
+    const writes: unknown[] = [];
+    server.use(
+      http.put('*/platform-settings/deployments', async ({ request }) => {
+        writes.push({ body: await request.json(), ifMatch: request.headers.get('If-Match') });
+        return HttpResponse.json({ enabled: true, revision: 8 });
+      }),
+      http.get('*/platform-settings/maintenance-status', () =>
+        HttpResponse.json({ enabled: true, revision: 8, state: 'draining', plugins: [] }),
+      ),
+    );
+    renderCard(false);
+    await userEvent.click(screen.getByRole('button', { name: 'Maintenance mode OFF' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Enable maintenance' }));
+    expect(await screen.findByRole('button', { name: 'Maintenance mode ON' })).toBeVisible();
+    expect(writes).toEqual([{ body: { enabled: true }, ifMatch: '"7"' }]);
   });
 });

@@ -10,11 +10,12 @@ export interface SessionPolicy extends SettingsMetadata {
   cli_token_ttl: string;
 }
 export type SessionPolicyValues = Pick<SessionPolicy, 'browser_idle_timeout' | 'cli_token_ttl'>;
-export interface Maintenance extends SettingsMetadata {
+export interface DeploymentSettings extends SettingsMetadata {
   enabled: boolean;
   executing_deployments: number;
   queued_deployments: number;
 }
+export type DeploymentSettingsChange = Partial<Pick<DeploymentSettings, 'enabled'>>;
 export interface CostEstimation extends SettingsMetadata {
   enabled: boolean;
   api_key_configured: boolean;
@@ -46,7 +47,7 @@ export const putCostEstimation = async ({
   }
 };
 export const sessionPath = '/platform-settings/sessions';
-export const maintenancePath = '/platform-settings/deployments';
+export const deploymentSettingsPath = '/platform-settings/deployments';
 export const getSessionPolicy = () => customInstance<SessionPolicy>({ url: sessionPath });
 export const putSessionPolicy = ({
   values,
@@ -61,12 +62,19 @@ export const putSessionPolicy = ({
     data: values,
     headers: { 'If-Match': `"${revision}"` },
   });
-export const getMaintenance = () => customInstance<Maintenance>({ url: maintenancePath });
-export const putMaintenance = ({ enabled, revision }: { enabled: boolean; revision: number }) =>
-  customInstance<Maintenance>({
-    url: maintenancePath,
+export const getDeploymentSettings = () =>
+  customInstance<DeploymentSettings>({ url: deploymentSettingsPath });
+export const putDeploymentSettings = ({
+  change,
+  revision,
+}: {
+  change: DeploymentSettingsChange;
+  revision: number;
+}) =>
+  customInstance<DeploymentSettings>({
+    url: deploymentSettingsPath,
     method: 'PUT',
-    data: { enabled },
+    data: change,
     headers: { 'If-Match': `"${revision}"` },
   });
 export const settingsErrorMessage = (error: unknown) => {
