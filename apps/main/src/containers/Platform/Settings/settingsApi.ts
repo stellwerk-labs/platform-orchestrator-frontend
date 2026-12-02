@@ -14,8 +14,14 @@ export interface DeploymentSettings extends SettingsMetadata {
   enabled: boolean;
   executing_deployments: number;
   queued_deployments: number;
+  job_runners_retired: boolean;
+  job_runner_deployments: number;
 }
-export type DeploymentSettingsChange = Partial<Pick<DeploymentSettings, 'enabled'>>;
+export interface DeploymentSettingsChange {
+  enabled?: boolean;
+  // One-way: the Data Plane refuses false once job Runners are retired.
+  job_runners_retired?: true;
+}
 export interface CostEstimation extends SettingsMetadata {
   enabled: boolean;
   api_key_configured: boolean;
@@ -112,3 +118,17 @@ export interface MaintenanceStatus {
 export const maintenanceStatusPath = '/platform-settings/maintenance-status';
 export const getMaintenanceStatus = () =>
   customInstance<MaintenanceStatus>({ url: maintenanceStatusPath });
+
+export interface JobRunnerInventory {
+  organizations: {
+    org_id: string;
+    job_runners: { id: string; type: string; environments: number }[];
+    // Every Environment not on a native agent yet. Without a Runner it takes its
+    // native agent on its next deploy; with one it needs a hand-over.
+    environments: { project_id: string; env_id: string; runner_id: string | null }[];
+  }[];
+  truncated: boolean;
+}
+export const jobRunnersPath = '/platform-settings/job-runners';
+export const getJobRunnerInventory = () =>
+  customInstance<JobRunnerInventory>({ url: jobRunnersPath });
