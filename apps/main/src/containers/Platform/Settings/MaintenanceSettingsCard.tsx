@@ -20,6 +20,7 @@ export const MaintenanceSettingsCard = ({ canWrite }: { canWrite: boolean }) => 
         ? 'Already accepted deployments and queued requests will continue. New work receives HTTP 503 and can retry later. This does not stop the services or upgrade them.'
         : 'New deployment requests will be accepted again.',
       okText: enabled ? 'Enable maintenance' : 'Resume deployments',
+      okButtonProps: { danger: enabled },
       onOk: () =>
         save.mutateAsync({ change: { enabled }, revision }).then(
           () => undefined,
@@ -27,6 +28,9 @@ export const MaintenanceSettingsCard = ({ canWrite }: { canWrite: boolean }) => 
         ),
     });
   };
+  // The Alert shows the current state, the button what a click does. Enabling is the
+  // disruptive action, so only that button and its confirmation are styled as a danger.
+  const enable = !query.data.enabled;
   return (
     <Card title={'Maintenance mode'}>
       <Space direction={'vertical'} size={'middle'}>
@@ -34,8 +38,8 @@ export const MaintenanceSettingsCard = ({ canWrite }: { canWrite: boolean }) => 
           type={query.data.enabled ? 'warning' : 'success'}
           message={
             query.data.enabled
-              ? 'Maintenance mode is enabled. New deployments are refused.'
-              : 'The installation accepts new deployments.'
+              ? 'Maintenance mode is on. New deployments are refused.'
+              : 'Maintenance mode is off. The installation accepts new deployments.'
           }
         />
         <Typography.Paragraph>
@@ -45,13 +49,12 @@ export const MaintenanceSettingsCard = ({ canWrite }: { canWrite: boolean }) => 
         </Typography.Paragraph>
         <MaintenanceDrainStatus revision={query.data.revision} enabled={query.data.enabled} />
         <Button
-          color={query.data.enabled ? 'danger' : 'green'}
-          variant={'solid'}
-          aria-pressed={query.data.enabled}
+          type={enable ? 'default' : 'primary'}
+          danger={enable}
           disabled={!canWrite || save.isPending}
           loading={save.isPending}
-          onClick={() => confirm(!query.data.enabled)}>
-          {query.data.enabled ? 'Maintenance mode ON' : 'Maintenance mode OFF'}
+          onClick={() => confirm(enable)}>
+          {enable ? 'Enable maintenance mode' : 'Disable maintenance mode'}
         </Button>
       </Space>
       {save.isError && (

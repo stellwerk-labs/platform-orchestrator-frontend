@@ -34,6 +34,14 @@ if (process.argv[2] === '--build') {
   try {
     const page = await context.newPage();
     const openTab = (name) => page.getByRole('tab', { name, exact: true }).click();
+    const enableMaintenance = page.getByRole('button', {
+      name: 'Enable maintenance mode',
+      exact: true,
+    });
+    const disableMaintenance = page.getByRole('button', {
+      name: 'Disable maintenance mode',
+      exact: true,
+    });
     const pageErrors = [];
     page.on('pageerror', (error) => pageErrors.push(error.message));
     page.on('response', (response) => {
@@ -50,7 +58,7 @@ if (process.argv[2] === '--build') {
     assert.equal(settingsRequests.length, 0, 'a denied user fetched installation settings');
     await page.goto(`${url}/fixture/session?role=reader`);
     await expect(page.getByRole('heading', { name: 'Maintenance', exact: true })).toBeVisible();
-    await expect(page.getByRole('switch', { name: 'Maintenance mode' })).toBeDisabled();
+    await expect(enableMaintenance).toBeDisabled();
     await openTab('Sessions');
     await expect(page.getByLabel('Console inactivity timeout')).toBeDisabled();
     const forbidden = await context.request.put(`${url}/platform-settings/deployments`, {
@@ -82,17 +90,17 @@ if (process.argv[2] === '--build') {
     );
 
     await openTab('Maintenance');
-    await page.getByRole('switch', { name: 'Maintenance mode' }).click();
+    await enableMaintenance.click();
     await page.getByRole('button', { name: 'Enable maintenance', exact: true }).click();
-    await expect(page.getByRole('switch', { name: 'Maintenance mode' })).toBeChecked();
+    await expect(disableMaintenance).toBeVisible();
     await expect(
       page.getByText('Ready for maintenance. Accepted work has finished and plugins are paused.', {
         exact: true,
       }),
     ).toBeVisible();
-    await page.getByRole('switch', { name: 'Maintenance mode' }).click();
+    await disableMaintenance.click();
     await page.getByRole('button', { name: 'Resume deployments', exact: true }).click();
-    await expect(page.getByRole('switch', { name: 'Maintenance mode' })).not.toBeChecked();
+    await expect(enableMaintenance).toBeVisible();
     await expect(
       page.getByText('Ready for maintenance. Accepted work has finished and plugins are paused.', {
         exact: true,
@@ -102,9 +110,9 @@ if (process.argv[2] === '--build') {
     process.stdout.write(
       'PASS real Core/DP readiness and immediate removal of stale ready after resume\n',
     );
-    await page.getByRole('switch', { name: 'Maintenance mode' }).click();
+    await enableMaintenance.click();
     await page.getByRole('button', { name: 'Enable maintenance', exact: true }).click();
-    await page.getByRole('switch', { name: 'Maintenance mode' }).click();
+    await disableMaintenance.click();
     await expect(
       page.getByRole('button', { name: 'Resume deployments', exact: true }),
     ).toBeVisible();
