@@ -1,5 +1,6 @@
-import { Empty, Flex, Spin, Table, Tag, Typography } from 'antd';
+import { Empty, Flex, Spin, Switch, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import { useState } from 'react';
 import { Link } from 'react-router';
 
 import { PageHeader } from '@src/components/shared/PageHeader/PageHeader';
@@ -20,8 +21,11 @@ import {
   packageVersion,
   registrationProblems,
   shortDigest,
+  shortInstallationId,
 } from './pluginInstallationStatus';
 import { PluginManagerError } from './PluginManagerError';
+
+const isPurged = ({ state }: PluginInstallation) => state === 'purged';
 
 export const LicenceSummary = ({
   entitlement,
@@ -56,7 +60,10 @@ export const LicenceSummary = ({
   );
 };
 
+const Dash = () => <Typography.Text type={'secondary'}>-</Typography.Text>;
+
 const RegistrationProblems = ({ installation }: { installation: PluginInstallation }) => {
+  if (installation.state === 'purged') return <Dash />;
   const { failed, pending } = registrationProblems(installation);
   if (failed.length === 0 && pending.length === 0 && !installation.diagnostic) {
     return <Typography.Text type={'secondary'}>None</Typography.Text>;
@@ -75,6 +82,10 @@ export const PluginInstallations = () => {
   const search = useTableSearch();
   const installations = useListPluginInstallations();
   const packages = useListPluginPackages();
+  const [showPurged, setShowPurged] = useState(false);
+
+  const purgedCount = installations.data?.items.filter(isPurged).length ?? 0;
+  const purgedVisible = showPurged || search.view === 'purged';
 
   const columns: ColumnsType<PluginInstallation> = [
     {
@@ -84,6 +95,15 @@ export const PluginInstallations = () => {
         <Link to={generatePluginInstallationUrl(installation.installation_id)}>
           {installation.plugin_id}
         </Link>
+      ),
+    },
+    {
+      title: 'Installation',
+      key: 'installation_id',
+      render: (_, { installation_id }) => (
+        <Typography.Text code copyable={{ text: installation_id }} title={installation_id}>
+          {shortInstallationId(installation_id)}
+        </Typography.Text>
       ),
     },
     {
@@ -123,12 +143,18 @@ export const PluginInstallations = () => {
     {
       title: 'Enabled organizations',
       key: 'enabled',
-      render: (_, installation) => enabledOrganizations(installation).length,
+      render: (_, installation) =>
+        isPurged(installation) ? <Dash /> : enabledOrganizations(installation).length,
     },
     {
       title: 'Licence',
       key: 'licence',
-      render: (_, { entitlement }) => <LicenceSummary entitlement={entitlement} />,
+      render: (_, installation) =>
+        isPurged(installation) ? (
+          <Dash />
+        ) : (
+          <LicenceSummary entitlement={installation.entitlement} />
+        ),
     },
     {
       title: 'Capability registration problems',
@@ -154,8 +180,19 @@ export const PluginInstallations = () => {
                 value: state,
                 label: state,
               })),
-            ]}
-          />
+            ]}>
+            {purgedCount > 0 && (
+              <Flex gap={'small'} align={'center'}>
+                <Switch
+                  id={'show-purged-installations'}
+                  checked={purgedVisible}
+                  disabled={search.view === 'purged'}
+                  onChange={setShowPurged}
+                />
+                <label htmlFor={'show-purged-installations'}>Show purged ({purgedCount})</label>
+              </Flex>
+            )}
+          </TableToolbar>
           <Table
             rowKey={'installation_id'}
             columns={columns}
@@ -163,6 +200,7 @@ export const PluginInstallations = () => {
             dataSource={[...(installations.data?.items ?? [])]
               .filter(
                 (row) =>
+                  (purgedVisible || !isPurged(row)) &&
                   matchesSearch(
                     search.query,
                     row.plugin_id,
@@ -190,7 +228,9 @@ export const PluginInstallations = () => {
                   description={
                     search.query || search.view !== 'all'
                       ? 'No results match these filters.'
-                      : 'No plugin is installed.'
+                      : purgedCount > 0
+                        ? `No plugin is installed. ${purgedCount} purged ${purgedCount === 1 ? 'installation is' : 'installations are'} hidden.`
+                        : 'No plugin is installed.'
                   }
                 />
               ),
