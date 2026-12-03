@@ -16,6 +16,7 @@ import type {
   PipelineControlReceipt,
 } from './deploymentPipelineApi';
 import { NativePipelineControls } from './NativePipelineControls';
+import { heldExecution, holdSubject } from './stateGuardFixture';
 
 const originalBase = AXIOS_INSTANCE.defaults.baseURL;
 const subject = 'a'.repeat(64);
@@ -273,5 +274,46 @@ describe('Native control delivery receipts (frontend wire fixtures only)', () =>
     expect(
       screen.getByText(/does not confirm a stopped process or absence of effects/),
     ).toBeVisible();
+  });
+
+  it('offers Approve and Deny for a state guard hold without a plan and sends the hold subject', async () => {
+    current = { ...receipt, action: 'deny' };
+    setup(heldExecution('awaiting_approval'));
+    expect(screen.queryByRole('button', { name: /local plan/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Approve and continue' })).toBeEnabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Deny and end' }));
+    const dialog = screen.getByRole('dialog', { name: 'Confirm Native pipeline control' });
+    expect(within(dialog).getByText(/the state is empty, but the last successful/)).toBeVisible();
+    expect(within(dialog).getByText(/ends without an apply/)).toBeVisible();
+    expect(within(dialog).queryByText(/Change counts were not recorded/)).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/Exact-plan subject/)).not.toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send request' }));
+    expect(await screen.findByText('Request accepted, awaiting site confirmation')).toBeVisible();
+    expect(within(screen.getAllByRole('alert')[0]!).getByText('Deny and end')).toBeVisible();
+    expect(received.filter((request) => request.method === 'POST')).toEqual([
+      {
+        path: '/orgs/org/deployments/deployment/pipeline/controls',
+        method: 'POST',
+        intent: { action: 'deny', subject: holdSubject },
+        key: expect.any(String),
+      },
+    ]);
+  });
+
+  it('sends approve for a state guard hold', async () => {
+    setup(heldExecution('awaiting_approval'));
+    await confirm('Approve and continue');
+    expect(await screen.findByText('Request accepted, awaiting site confirmation')).toBeVisible();
+    expect(received.find((request) => request.method === 'POST')?.intent).toEqual({
+      action: 'approve',
+      subject: holdSubject,
+    });
+  });
+
+  it('offers only the controls the API lists for a hold', () => {
+    setup(heldExecution('awaiting_approval', {}, ['cancel']));
+    expect(screen.queryByRole('button', { name: 'Approve and continue' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Deny and end' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel deployment' })).toBeEnabled();
   });
 });

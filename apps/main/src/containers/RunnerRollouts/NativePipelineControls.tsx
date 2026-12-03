@@ -9,7 +9,9 @@ import type {
   PipelineControlIntent,
   PipelineControlReceipt,
 } from './deploymentPipelineApi';
+import { stateGuardHeld } from './pipelineStages';
 import { ResourceChanges } from './ResourceChanges';
+import { stateGuardFinding } from './StateGuardOutcome';
 import { useNativePipelineControl } from './useNativePipelineControl';
 
 type Props = {
@@ -25,6 +27,11 @@ const labels: Record<PipelineControlAction, string> = {
   deny: 'Deny local plan',
   cancel: 'Cancel deployment',
   repair: 'Retry failed task',
+};
+const holdLabels: Record<PipelineControlAction, string> = {
+  ...labels,
+  approve: 'Approve and continue',
+  deny: 'Deny and end',
 };
 const confirmations: Record<PipelineControlAction, string> = {
   approve: 'Approval decision confirmed',
@@ -42,7 +49,7 @@ const refusals: Record<string, string> = {
   invalid_cost_evidence: 'The site could not verify the recorded cost evidence.',
 };
 
-const ControlReceipt = ({ receipt }: { receipt: PipelineControlReceipt }) => {
+const ControlReceipt = ({ receipt, held }: { receipt: PipelineControlReceipt; held: boolean }) => {
   const result = receipt.status === 'resolved' ? receipt.result : undefined;
   const refused = result?.outcome === 'refused';
   const safeCode =
@@ -72,7 +79,7 @@ const ControlReceipt = ({ receipt }: { receipt: PipelineControlReceipt }) => {
                   ? 'The site confirmed durable cancellation state and a wake signal. This does not confirm a stopped process or absence of effects.'
                   : 'The site confirmed the control decision. Deployment progress reports the infrastructure outcome.'}
           </span>
-          <Typography.Text>{labels[receipt.action]}</Typography.Text>
+          <Typography.Text>{(held ? holdLabels : labels)[receipt.action]}</Typography.Text>
           <Typography.Text>Deployment: {receipt.deployment_id}</Typography.Text>
           <Typography.Text copyable={{ text: receipt.id }}>Request: {receipt.id}</Typography.Text>
           {safeCode && (
@@ -89,6 +96,8 @@ const ControlReceipt = ({ receipt }: { receipt: PipelineControlReceipt }) => {
 const NativeControlActions = ({ actorId, ...props }: Props & { actorId: string }) => {
   const { orgId, id, pipeline, canWrite, unavailable, onResolved } = props;
   const { progress, available_controls: controls = [] } = pipeline;
+  const held = stateGuardHeld(progress);
+  const actionLabels = held ? holdLabels : labels;
   const request = useNativePipelineControl(orgId, id, actorId, canWrite, onResolved);
   const [confirmation, setConfirmation] = useState<PipelineControlIntent>();
   useEffect(() => {
@@ -112,7 +121,7 @@ const NativeControlActions = ({ actorId, ...props }: Props & { actorId: string }
   };
   return (
     <Flex vertical gap={'small'}>
-      {canWrite && request.receipt && <ControlReceipt receipt={request.receipt} />}
+      {canWrite && request.receipt && <ControlReceipt receipt={request.receipt} held={held} />}
       {request.error && <Alert type={'warning'} showIcon message={request.error} />}
       {canWrite && request.pending && !request.receipt && (
         <Alert
@@ -151,7 +160,7 @@ const NativeControlActions = ({ actorId, ...props }: Props & { actorId: string }
                   progress.revision < 1))
             }
             onClick={() => prepare(action)}>
-            {labels[action]}
+            {actionLabels[action]}
           </Button>
         ))}
       </Flex>
@@ -166,8 +175,20 @@ const NativeControlActions = ({ actorId, ...props }: Props & { actorId: string }
           setConfirmation(undefined);
         }}>
         <Typography.Paragraph>Deployment: {id}</Typography.Paragraph>
-        {confirmation && <Typography.Paragraph>{labels[confirmation.action]}</Typography.Paragraph>}
-        {(confirmation?.action === 'approve' || confirmation?.action === 'deny') && (
+        {confirmation && (
+          <Typography.Paragraph>{actionLabels[confirmation.action]}</Typography.Paragraph>
+        )}
+        {held && (confirmation?.action === 'approve' || confirmation?.action === 'deny') && (
+          <>
+            <Typography.Paragraph>{stateGuardFinding}</Typography.Paragraph>
+            <Typography.Paragraph>
+              {confirmation.action === 'approve'
+                ? 'The agent applies and creates the resources again.'
+                : 'The Deployment ends without an apply and fails without changes.'}
+            </Typography.Paragraph>
+          </>
+        )}
+        {!held && (confirmation?.action === 'approve' || confirmation?.action === 'deny') && (
           <>
             <ResourceChanges changes={progress.plan_changes ?? progress.changes} />
             <Typography.Paragraph>Exact-plan subject: {confirmation.subject}</Typography.Paragraph>
