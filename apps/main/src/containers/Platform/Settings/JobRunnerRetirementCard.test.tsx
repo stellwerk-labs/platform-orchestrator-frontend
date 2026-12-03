@@ -210,6 +210,11 @@ describe('job Runner retirement', () => {
     expect(
       screen.getByText(/^A running Deployment stops counting when it finishes\./),
     ).toBeVisible();
+    expect(
+      screen.getByText(
+        'octl deployments acknowledge-outcome <deployment> --org <organization> --reason <text>',
+      ),
+    ).toBeVisible();
   });
 
   it('says when more job Runner Deployments may still run than are listed', () => {

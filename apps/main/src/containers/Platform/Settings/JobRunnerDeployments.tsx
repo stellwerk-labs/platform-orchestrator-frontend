@@ -6,6 +6,9 @@ import type { JobRunnerDeploymentList } from './settingsApi';
 
 type Deployment = JobRunnerDeploymentList['deployments'][number];
 
+const acknowledgeCommand =
+  'octl deployments acknowledge-outcome <deployment> --org <organization> --reason <text>';
+
 const reasonText = {
   executing: 'Still running',
   runner_job_reserved: 'Failed, Runner job awaiting stop evidence',
@@ -58,6 +61,9 @@ export const JobRunnerDeployments = ({
         acknowledge its outcome after its Runner has stopped; a failed deploy, rollback or destroy
         also stops counting once its Environment is handed over with the attestation that legacy
         writers stopped.
+      </Typography.Text>
+      <Typography.Text code copyable>
+        {acknowledgeCommand}
       </Typography.Text>
     </Space>
   );
