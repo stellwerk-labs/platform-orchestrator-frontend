@@ -4,6 +4,8 @@ import { Navigate, Outlet, useLocation, useNavigate } from 'react-router';
 import { ErrorPage } from '@src/components/shared/ErrorPage/ErrorPage';
 import { PLATFORM_RESOURCE, RBACPermission, RBACStatus, useRBAC } from '@src/hooks/useRBAC';
 
+import { settingsPages } from './Settings/PlatformSettings';
+
 export const Administration = () => {
   const plugins = useRBAC(RBACPermission.PLUGIN_MANAGER_READ, PLATFORM_RESOURCE);
   const settings = useRBAC(RBACPermission.PLATFORM_SETTINGS_READ, PLATFORM_RESOURCE);
@@ -14,7 +16,7 @@ export const Administration = () => {
       ? [{ key: '/platform/plugins', label: 'Plugin Manager' }]
       : []),
     ...(settings === RBACStatus.ALLOWED
-      ? [{ key: '/platform/settings', label: 'Configuration' }]
+      ? settingsPages.map(({ path, name }) => ({ key: `/platform/settings/${path}`, label: name }))
       : []),
   ];
   if (plugins === RBACStatus.LOADING || settings === RBACStatus.LOADING) return <Spin />;
@@ -32,11 +34,7 @@ export const Administration = () => {
     <Flex vertical>
       <Typography.Title level={1}>Administration</Typography.Title>
       <Tabs
-        activeKey={
-          location.pathname.startsWith('/platform/plugins')
-            ? '/platform/plugins'
-            : '/platform/settings'
-        }
+        activeKey={items.find(({ key }) => location.pathname.startsWith(key))?.key}
         items={items}
         onChange={(path) => void navigate(path)}
       />

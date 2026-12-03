@@ -22,7 +22,7 @@ const show = (permissions: string[], path = '/platform') => {
         children: [
           { path: 'platform', element: null },
           { path: 'platform/plugins', element: <p>Plugin installations</p> },
-          { path: 'platform/settings', element: <p>Session and maintenance configuration</p> },
+          { path: 'platform/settings/*', element: <p>Installation settings</p> },
         ],
       },
     ],
@@ -37,23 +37,41 @@ const show = (permissions: string[], path = '/platform') => {
   return router;
 };
 
+const tabNames = () => screen.getAllByRole('tab').map((tab) => tab.textContent);
+
 describe('Administration', () => {
-  it('groups both sections in route-backed tabs', async () => {
+  it('gives every section its own route-backed tab', async () => {
     const router = show(['plugin_manager_read', 'platform_settings_read']);
     expect(await screen.findByText('Plugin installations')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('tab', { name: 'Configuration' }));
-    expect(await screen.findByText('Session and maintenance configuration')).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/platform/settings');
-    expect(screen.getByRole('tab', { name: 'Configuration' })).toHaveAttribute(
+    expect(tabNames()).toEqual([
+      'Plugin Manager',
+      'Sessions',
+      'Cost estimates',
+      'Maintenance',
+      'Job Runners',
+    ]);
+    await userEvent.click(screen.getByRole('tab', { name: 'Maintenance' }));
+    expect(await screen.findByText('Installation settings')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/platform/settings/maintenance');
+    expect(screen.getByRole('tab', { name: 'Maintenance' })).toHaveAttribute(
       'aria-selected',
       'true',
     );
   });
 
-  it('opens Configuration directly when only settings access is granted', async () => {
-    show(['platform_settings_read']);
-    expect(await screen.findByText('Session and maintenance configuration')).toBeInTheDocument();
+  it('opens the first settings page directly when only settings access is granted', async () => {
+    const router = show(['platform_settings_read']);
+    expect(await screen.findByText('Installation settings')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/platform/settings/sessions');
     expect(screen.queryByRole('tab', { name: 'Plugin Manager' })).not.toBeInTheDocument();
+  });
+
+  it('selects the tab of a bookmarked settings page', async () => {
+    show(['plugin_manager_read', 'platform_settings_read'], '/platform/settings/job-runners');
+    expect(await screen.findByRole('tab', { name: 'Job Runners' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
   });
 
   it('keeps existing plugin detail bookmarks inside the Plugins tab', async () => {
@@ -62,7 +80,7 @@ describe('Administration', () => {
       'aria-selected',
       'true',
     );
-    expect(screen.queryByRole('tab', { name: 'Configuration' })).not.toBeInTheDocument();
+    expect(tabNames()).toEqual(['Plugin Manager']);
   });
 
   it('does not mount administration sections without platform permission', async () => {

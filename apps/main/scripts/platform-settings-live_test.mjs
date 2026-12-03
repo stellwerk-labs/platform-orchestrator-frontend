@@ -33,6 +33,7 @@ if (process.argv[2] === '--build') {
   const context = await browser.newContext({ ignoreHTTPSErrors: true });
   try {
     const page = await context.newPage();
+    const openTab = (name) => page.getByRole('tab', { name, exact: true }).click();
     const pageErrors = [];
     page.on('pageerror', (error) => pageErrors.push(error.message));
     page.on('response', (response) => {
@@ -48,9 +49,10 @@ if (process.argv[2] === '--build') {
     await expect(page.getByText('Administration is restricted', { exact: true })).toBeVisible();
     assert.equal(settingsRequests.length, 0, 'a denied user fetched installation settings');
     await page.goto(`${url}/fixture/session?role=reader`);
-    await expect(page.getByRole('heading', { name: 'Configuration', exact: true })).toBeVisible();
-    await expect(page.getByLabel('Console inactivity timeout')).toBeDisabled();
+    await expect(page.getByRole('heading', { name: 'Maintenance', exact: true })).toBeVisible();
     await expect(page.getByRole('switch', { name: 'Maintenance mode' })).toBeDisabled();
+    await openTab('Sessions');
+    await expect(page.getByLabel('Console inactivity timeout')).toBeDisabled();
     const forbidden = await context.request.put(`${url}/platform-settings/deployments`, {
       headers: { Origin: url, 'If-Match': '"1"' },
       data: { enabled: true },
@@ -61,10 +63,11 @@ if (process.argv[2] === '--build') {
     await page.goto(`${url}/fixture/session?role=writer`);
     await expect(page.getByRole('heading', { name: 'Administration', exact: true })).toBeVisible();
     await expect(page.getByRole('tab', { name: 'Plugin Manager', exact: true })).toBeVisible();
-    await expect(page.getByRole('tab', { name: 'Configuration', exact: true })).toHaveAttribute(
+    await expect(page.getByRole('tab', { name: 'Maintenance', exact: true })).toHaveAttribute(
       'aria-selected',
       'true',
     );
+    await openTab('Sessions');
     await expect(page.getByLabel('Console inactivity timeout')).toBeEnabled();
     await page.getByLabel('Console inactivity timeout').fill('30m');
     await page.getByLabel('CLI user-token lifetime').fill('4h');
@@ -72,11 +75,13 @@ if (process.argv[2] === '--build') {
     await page.getByRole('button', { name: 'Apply settings', exact: true }).click();
     await expect(page.getByLabel('Console inactivity timeout')).toHaveValue('30m0s');
     await page.reload();
+    await openTab('Sessions');
     await expect(page.getByLabel('CLI user-token lifetime')).toHaveValue('4h0m0s');
     process.stdout.write(
       'PASS actual settings form, immediate API update and reload persistence\n',
     );
 
+    await openTab('Maintenance');
     await page.getByRole('switch', { name: 'Maintenance mode' }).click();
     await page.getByRole('button', { name: 'Enable maintenance', exact: true }).click();
     await expect(page.getByRole('switch', { name: 'Maintenance mode' })).toBeChecked();
