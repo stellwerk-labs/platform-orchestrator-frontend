@@ -38,7 +38,7 @@ export const JobRunnerRetirementCard = ({ canWrite }: { canWrite: boolean }) => 
           }
           description={
             retired
-              ? `Job Runner Deployments still running: ${query.data.job_runner_deployments}. Once this is 0, nothing runs on job Runners any more and you can uninstall them. A job Runner can be deleted once no Environment uses it.`
+              ? `Job Runner Deployments that may still run: ${query.data.job_runner_deployments}. Once this is 0, nothing runs on job Runners any more and you can uninstall them. A job Runner can be deleted once no Environment uses it.`
               : 'Native agents replace job Runners. Hand over each Environment that is still on a job Runner, then retire job Runners for the whole installation. Retiring cannot be undone: afterwards, Environments still on a job Runner cannot deploy until they are handed over.'
           }
         />

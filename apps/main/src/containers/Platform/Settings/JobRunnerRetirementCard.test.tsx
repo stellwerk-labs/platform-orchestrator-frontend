@@ -128,9 +128,9 @@ describe('job Runner retirement', () => {
     expect(writes).toEqual([{ body: { job_runners_retired: true }, ifMatch: '"7"' }]);
   });
 
-  it('shows the job Runner Deployments still running once retired and offers no way back', () => {
+  it('shows the job Runner Deployments that may still run once retired and offers no way back', () => {
     renderCard({ settings: { job_runners_retired: true, job_runner_deployments: 3 } });
-    expect(screen.getByText(/^Job Runner Deployments still running: 3\./)).toBeVisible();
+    expect(screen.getByText(/^Job Runner Deployments that may still run: 3\./)).toBeVisible();
     expect(
       screen.getByRole('columnheader', { name: 'Cannot deploy until handed over' }),
     ).toBeVisible();
