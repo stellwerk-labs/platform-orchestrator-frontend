@@ -3,7 +3,7 @@ import { Alert, Button, Descriptions, Flex, Modal, Table, Typography } from 'ant
 import { useState } from 'react';
 
 import type { PipelineDefinition } from './deploymentPipelineApi';
-import { pipelineStages } from './pipelineStages';
+import { pipelineStages, stateGuardHeld } from './pipelineStages';
 import { PipelineStatus } from './PipelineStatus';
 import { ResourceChanges } from './ResourceChanges';
 import type { Rollout } from './rolloutApi';
@@ -156,7 +156,7 @@ export const RolloutDetails = ({
           }
         />
       )}
-      {rollout.subject && (
+      {rollout.subject && !stateGuardHeld(rollout) && (
         <Typography.Text copyable={{ text: rollout.subject }}>
           Exact-plan subject: {rollout.subject}
         </Typography.Text>

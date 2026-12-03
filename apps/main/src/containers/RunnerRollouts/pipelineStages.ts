@@ -2,6 +2,14 @@ import type { DeploymentPipeline, PipelineDefinition } from './deploymentPipelin
 import type { RolloutStep } from './rolloutApi';
 
 type Progress = DeploymentPipeline['progress'];
+/** The state guard holds a Deployment before it applies; a person decides with approve or deny. */
+export const stateGuardHeld = (progress: { steps?: RolloutStep[] | null }) =>
+  Boolean(
+    progress.steps?.some(
+      (step) => step.id === 'state-guard' && step.status === 'held' && step.code === 'state_empty',
+    ),
+  );
+
 export type Stage = {
   id: string;
   name: string;
@@ -63,7 +71,9 @@ const taskStages = (definition: PipelineDefinition, progress: Progress, phase: s
         status:
           result?.status === 'ok'
             ? 'Completed'
-            : (result?.status ?? (failed ? 'Failed' : 'Not reported')),
+            : result?.status === 'held'
+              ? 'Held'
+              : (result?.status ?? (failed ? 'Failed' : 'Not reported')),
         code: result?.code ?? (failed ? progress.error_code : undefined),
         outcome: result?.outcome,
       };

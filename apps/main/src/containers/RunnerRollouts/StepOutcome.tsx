@@ -6,6 +6,7 @@ import type { PipelineDefinition } from './deploymentPipelineApi';
 import type { Stage } from './pipelineStages';
 import { ResourceChanges } from './ResourceChanges';
 import type { Rollout } from './rolloutApi';
+import { StateGuardOutcome } from './StateGuardOutcome';
 import { TaskOutcome } from './TaskOutcome';
 
 type Props = {
@@ -36,6 +37,8 @@ const ApplyOutcome = ({ rollout, definition }: Pick<Props, 'rollout' | 'definiti
 
 export const StepOutcome = (props: Props) => {
   const { stage } = props;
+  if (stage.phase === 'pre_plan' && stage.status === 'Held' && stage.code === 'state_empty')
+    return <StateGuardOutcome rollout={props.rollout} actorLabel={props.actorLabel} />;
   const pendingBuiltin =
     (stage.id === 'plan' || stage.id === 'apply') &&
     !['Completed', 'Outcome unknown'].includes(stage.status);
