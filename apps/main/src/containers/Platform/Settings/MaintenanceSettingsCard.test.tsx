@@ -34,14 +34,14 @@ const renderCard = (enabled: boolean, canWrite = true) => {
   );
 };
 
-// The status the card shows, the button it offers, their antd classes, and the dialog it opens.
+// The status the card shows, the button it offers, whether that is a danger, and its dialog.
 const states = [
   {
     enabled: false,
     status: 'Maintenance mode is off. The installation accepts new deployments.',
     statusClass: 'ant-alert-success',
     action: 'Enable maintenance mode',
-    actionClass: 'ant-btn-dangerous',
+    danger: true,
     dialog: 'Enable maintenance mode?',
     confirm: 'Enable maintenance',
   },
@@ -50,7 +50,7 @@ const states = [
     status: 'Maintenance mode is on. New deployments are refused.',
     statusClass: 'ant-alert-warning',
     action: 'Disable maintenance mode',
-    actionClass: 'ant-btn-primary',
+    danger: false,
     dialog: 'Accept new deployments again?',
     confirm: 'Resume deployments',
   },
@@ -59,12 +59,13 @@ const other = (enabled: boolean) => states.find((state) => state.enabled !== ena
 
 describe('maintenance mode', () => {
   it.each(states)(
-    'shows the current state and offers $action as the action',
-    ({ enabled, status, statusClass, action, actionClass }) => {
+    'shows the state and offers $action',
+    ({ enabled, status, statusClass, action, danger }) => {
       renderCard(enabled);
       expect(screen.getByText(status).closest('.ant-alert')).toHaveClass(statusClass);
       const button = screen.getByRole('button', { name: action });
-      expect(button).toHaveClass(actionClass);
+      expect(button.classList.contains('ant-btn-dangerous')).toBe(danger);
+      expect(button.classList.contains('ant-btn-primary')).toBe(!danger);
       expect(button).not.toHaveAttribute('aria-pressed');
       expect(screen.queryByRole('button', { name: other(enabled).action })).not.toBeInTheDocument();
     },
@@ -72,13 +73,13 @@ describe('maintenance mode', () => {
 
   it.each(states)(
     '$action asks to confirm, as a danger only when it enables maintenance',
-    async ({ enabled, action, dialog, confirm }) => {
+    async ({ enabled, action, danger, dialog, confirm }) => {
       renderCard(enabled);
       await userEvent.click(screen.getByRole('button', { name: action }));
       const ok = within(await screen.findByRole('dialog', { name: dialog })).getByRole('button', {
         name: confirm,
       });
-      expect(ok.classList.contains('ant-btn-dangerous')).toBe(!enabled);
+      expect(ok.classList.contains('ant-btn-dangerous')).toBe(danger);
     },
   );
 
