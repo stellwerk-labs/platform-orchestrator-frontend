@@ -58,3 +58,11 @@ Keep the candidate header and documentation entry aligned with the corrected rel
 - `server.listen()` in `setupTests.js` keeps msw's default `onUnhandledRequest: 'warn'`: an unhandled refetch goes to the network and, with React Query's retries, times the test out instead of failing clearly. Give every request a flow triggers a handler.
 - vitest runs with `retry: 1`, so a deliberate break lists its failure twice; dedupe output by test name with care, or one break's line hides the next.
 - `formatDate(..., DATE_MONTH_YEAR_HOUR_MINUTE)` renders `30 Nov 2026, 09:12 UTC` under `TZ=UTC`, so date cells can be asserted exactly; set `timezoneId: 'UTC'` in Playwright for matching screenshots.
+
+## 2026-12-03: Administration pages
+
+- antd `Tabs` is uncontrolled when `activeKey` is `undefined`: it selects the first tab, and a test that clicks a tab passes without URL-derived selection. Open a non-first tab's URL directly to prove it. A key that matches no tab keeps it controlled and selects none.
+- `platform-settings-live_test.mjs` and `cost-settings-live_test.mjs` are not in CI and need the real IAM/Data Plane fixture; the maintenance `switch` in the first had been stale since 2026-11-12. Update them by hand with every UI change they touch.
+- The hardcoded-colour lint rule matches any property key containing `color` with a literal value, also in test tables (`actionColor: 'ant-btn-...'`). Name such keys `...Class`.
+- `testing-library/render-result-naming-convention` rejects helpers named `render*` that return something else, such as a router.
+- Backend-free screenshots with the Console themes: an entry under the ignored `apps/main/test-reports/`, built in vite lib mode and served by Playwright `page.route` with fixture JSON. An entry outside the repo cannot resolve bare imports.
