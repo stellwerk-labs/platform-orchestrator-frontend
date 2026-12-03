@@ -64,6 +64,9 @@ describe('maintenance button', () => {
         writes.push({ body: await request.json(), ifMatch: request.headers.get('If-Match') });
         return HttpResponse.json({ enabled: true, revision: 8 });
       }),
+      http.get('*/platform-settings/deployments', () =>
+        HttpResponse.json({ enabled: true, revision: 8 }),
+      ),
       http.get('*/platform-settings/maintenance-status', () =>
         HttpResponse.json({ enabled: true, revision: 8, state: 'draining', plugins: [] }),
       ),

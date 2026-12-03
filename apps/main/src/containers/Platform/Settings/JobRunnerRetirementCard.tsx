@@ -1,5 +1,6 @@
 import { Alert, App, Button, Card, Space } from 'antd';
 
+import { JobRunnerDeployments } from './JobRunnerDeployments';
 import { RemainingJobRunners } from './RemainingJobRunners';
 import { SettingsError } from './SettingsError';
 import { useDeploymentSettings } from './useDeploymentSettings';
@@ -10,7 +11,7 @@ export const JobRunnerRetirementCard = ({ canWrite }: { canWrite: boolean }) => 
   if (query.isPending) return <Card title={'Job Runner retirement'} loading />;
   if (query.isError)
     return <SettingsError error={query.error} retry={() => void query.refetch()} />;
-  const retired = query.data.job_runners_retired;
+  const { job_runners_retired: retired, job_runner_deployment_list: deploymentList } = query.data;
   const confirm = () => {
     const revision = query.data.revision;
     modal.confirm({
@@ -42,6 +43,7 @@ export const JobRunnerRetirementCard = ({ canWrite }: { canWrite: boolean }) => 
               : 'Native agents replace job Runners. Hand over each Environment that is still on a job Runner, then retire job Runners for the whole installation. Retiring cannot be undone: afterwards, Environments still on a job Runner cannot deploy until they are handed over.'
           }
         />
+        {retired && deploymentList && <JobRunnerDeployments list={deploymentList} />}
         <RemainingJobRunners retired={retired} />
         {!retired && (
           <Button

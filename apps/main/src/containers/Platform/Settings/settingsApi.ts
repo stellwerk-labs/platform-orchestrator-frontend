@@ -16,6 +16,22 @@ export interface DeploymentSettings extends SettingsMetadata {
   queued_deployments: number;
   job_runners_retired: boolean;
   job_runner_deployments: number;
+  // Older Data Planes do not send it; the PUT answer never does.
+  job_runner_deployment_list?: JobRunnerDeploymentList;
+}
+export interface JobRunnerDeploymentList {
+  // At most 1000, ordered by organization, project, Environment and creation time.
+  deployments: {
+    org_id: string;
+    project_id: string;
+    env_id: string;
+    deployment_id: string;
+    runner_id: string;
+    mode: string;
+    reason: 'executing' | 'runner_job_reserved';
+    created_at: string;
+  }[];
+  truncated: boolean;
 }
 export interface DeploymentSettingsChange {
   enabled?: boolean;

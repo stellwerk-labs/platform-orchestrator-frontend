@@ -11,6 +11,7 @@ import { JobRunnerRetirementCard } from './JobRunnerRetirementCard';
 import {
   type DeploymentSettings,
   deploymentSettingsPath,
+  type JobRunnerDeploymentList,
   type JobRunnerInventory,
   jobRunnersPath,
 } from './settingsApi';
@@ -31,6 +32,37 @@ const inventory: JobRunnerInventory = {
   ],
   truncated: false,
 };
+
+const deploymentList: JobRunnerDeploymentList = {
+  deployments: [
+    {
+      org_id: 'acme',
+      project_id: 'shop',
+      env_id: 'production',
+      deployment_id: '0b7c9a52-4f1e-4d2a-9c43-5f0e8d6a1b27',
+      runner_id: 'legacy-pool',
+      mode: 'deploy',
+      reason: 'runner_job_reserved',
+      created_at: '2026-11-30T09:12:00Z',
+    },
+    {
+      org_id: 'acme',
+      project_id: 'shop',
+      env_id: 'staging',
+      deployment_id: '5d1e7f30-9a2b-4c6d-8e0f-1a2b3c4d5e6f',
+      runner_id: 'legacy-pool',
+      mode: 'plan_only',
+      reason: 'executing',
+      created_at: '2026-12-01T14:03:00Z',
+    },
+  ],
+  truncated: false,
+};
+const retired = (count: number, list?: JobRunnerDeploymentList) => ({
+  job_runners_retired: true,
+  job_runner_deployments: count,
+  job_runner_deployment_list: list,
+});
 
 const renderCard = ({
   settings = {},
@@ -100,18 +132,16 @@ describe('job Runner retirement', () => {
     expect(retireButton()).toBeDisabled();
   });
 
-  it('retires only after the irreversible confirmation, for the revision it shows', async () => {
+  it('retires only after the irreversible confirmation, for the revision it shows, then reads the settings again', async () => {
     const writes: unknown[] = [];
     server.use(
       http.put('*/platform-settings/deployments', async ({ request }) => {
         writes.push({ body: await request.json(), ifMatch: request.headers.get('If-Match') });
-        return HttpResponse.json({
-          enabled: false,
-          revision: 8,
-          job_runners_retired: true,
-          job_runner_deployments: 1,
-        });
+        return HttpResponse.json({ enabled: false, revision: 8, ...retired(2) });
       }),
+      http.get('*/platform-settings/deployments', () =>
+        HttpResponse.json({ enabled: false, revision: 8, ...retired(2, deploymentList) }),
+      ),
     );
     renderCard();
     const dialog = await openConfirmation();
@@ -126,15 +156,87 @@ describe('job Runner retirement', () => {
       ),
     ).toBeVisible();
     expect(writes).toEqual([{ body: { job_runners_retired: true }, ifMatch: '"7"' }]);
+    // The PUT answer has no list, so this row comes from the GET that follows it.
+    expect(screen.getByRole('row', { name: /0b7c9a52/ })).toBeVisible();
   });
 
-  it('shows the job Runner Deployments that may still run once retired and offers no way back', () => {
+  it('shows how many job Runner Deployments may still run once retired and offers no way back', () => {
     renderCard({ settings: { job_runners_retired: true, job_runner_deployments: 3 } });
     expect(screen.getByText(/^Job Runner Deployments that may still run: 3\./)).toBeVisible();
     expect(
       screen.getByRole('columnheader', { name: 'Cannot deploy until handed over' }),
     ).toBeVisible();
     expect(retireButton()).not.toBeInTheDocument();
+  });
+
+  it('lists the job Runner Deployments that may still run, grouped by organization, and how they clear', () => {
+    renderCard({ settings: retired(2, deploymentList) });
+    const texts = (row: HTMLElement, role: 'cell' | 'columnheader') =>
+      within(row)
+        .getAllByRole(role)
+        .map((cell) => cell.textContent);
+    expect(
+      texts(screen.getByRole('row', { name: /^Organization Project/ }), 'columnheader'),
+    ).toEqual([
+      'Organization',
+      'Project',
+      'Environment',
+      'Deployment',
+      'Runner',
+      'Mode',
+      'Why it counts',
+      'Created',
+    ]);
+    expect(texts(screen.getByRole('row', { name: /0b7c9a52/ }), 'cell')).toEqual([
+      'acme',
+      'shop',
+      'production',
+      '0b7c9a52-4f1e-4d2a-9c43-5f0e8d6a1b27',
+      'legacy-pool',
+      'deploy',
+      'Failed, Runner job awaiting stop evidence',
+      '30 Nov 2026, 09:12 UTC',
+    ]);
+    expect(texts(screen.getByRole('row', { name: /5d1e7f30/ }), 'cell')).toEqual([
+      '',
+      'shop',
+      'staging',
+      '5d1e7f30-9a2b-4c6d-8e0f-1a2b3c4d5e6f',
+      'legacy-pool',
+      'plan_only',
+      'Still running',
+      '01 Dec 2026, 14:03 UTC',
+    ]);
+    expect(
+      screen.getByText(/^A running Deployment stops counting when it finishes\./),
+    ).toBeVisible();
+  });
+
+  it('says when more job Runner Deployments may still run than are listed', () => {
+    renderCard({ settings: retired(1204, { ...deploymentList, truncated: true }) });
+    expect(
+      screen.getByText(
+        'This list is incomplete. More job Runner Deployments may still run than can be shown here; they appear as the listed ones clear.',
+      ),
+    ).toBeVisible();
+  });
+
+  it('says when no job Runner Deployment may still run', () => {
+    renderCard({ settings: retired(0, { deployments: [], truncated: false }) });
+    expect(screen.getByText('No job Runner Deployments may still run.')).toBeVisible();
+  });
+
+  it('shows no list of job Runner Deployments when the Data Plane sends none', () => {
+    renderCard({ settings: retired(2) });
+    expect(screen.queryByRole('columnheader', { name: 'Why it counts' })).not.toBeInTheDocument();
+    expect(screen.queryByText('No job Runner Deployments may still run.')).not.toBeInTheDocument();
+  });
+
+  it('lists no job Runner Deployments before job Runners are retired', () => {
+    renderCard({
+      settings: { job_runner_deployments: 2, job_runner_deployment_list: deploymentList },
+    });
+    expect(screen.queryByRole('columnheader', { name: 'Why it counts' })).not.toBeInTheDocument();
   });
 
   it('asks for a reload when the settings changed elsewhere', async () => {

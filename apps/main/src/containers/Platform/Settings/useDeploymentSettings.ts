@@ -23,8 +23,10 @@ export const useDeploymentSettings = (savedMessage: (saved: DeploymentSettings) 
   const save = useMutation({
     mutationFn: putDeploymentSettings,
     onError: (error) => void message.error(settingsErrorMessage(error)),
-    onSuccess: (value) => {
-      client.setQueryData([deploymentSettingsPath], value);
+    onSuccess: async (value) => {
+      // Read the settings again instead of caching the PUT answer: it lacks
+      // job_runner_deployment_list, and a poll sent before the PUT must not win.
+      await client.invalidateQueries({ queryKey: [deploymentSettingsPath] });
       // The maintenance status reports the revision of these settings.
       void client.invalidateQueries({ queryKey: [maintenanceStatusPath] });
       void message.success(savedMessage(value));
