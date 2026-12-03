@@ -1,4 +1,5 @@
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -62,6 +63,105 @@ describe('PluginInstallations', () => {
       'href',
       `/platform/plugins/${installationId}`,
     );
+  });
+
+  describe('purged installations', () => {
+    const purgedId = '7d40c2e9-5b1a-4c3f-9a10-6e2f8b3d0a11';
+    const secondPurgedId = 'e58a91b4-2c77-4d0e-8f65-0b9c4d7a1f22';
+    const purged = (installation_id: string) =>
+      installation({
+        installation_id,
+        state: 'purged',
+        entitlement: { enabled_organizations: 0 },
+        organizations: [
+          enablement({ capability_registration: { state: 'failed' } }),
+          enablement({ org_id: 'beta', capability_registration: { state: 'pending' } }),
+        ],
+      });
+    const serveReinstalled = () => {
+      operatorCanRead(true);
+      servePackages(pluginPackage());
+      serveInstallations(installation(), purged(purgedId), purged(secondPurgedId));
+    };
+
+    it('hides purged installations behind a switch that counts them', async () => {
+      serveReinstalled();
+
+      renderPluginManager('/platform/plugins');
+
+      await rowOf('com.example.rollouts');
+      expect(screen.getAllByRole('row')).toHaveLength(2);
+      expect(screen.getByRole('switch', { name: 'Show purged (2)' })).not.toBeChecked();
+      expect(screen.queryByText('purged')).not.toBeInTheDocument();
+    });
+
+    it('lists them once the switch is on', async () => {
+      serveReinstalled();
+
+      renderPluginManager('/platform/plugins');
+
+      await rowOf('com.example.rollouts');
+      await userEvent.click(screen.getByRole('switch', { name: 'Show purged (2)' }));
+
+      expect(screen.getAllByRole('row')).toHaveLength(4);
+      expect(screen.getAllByText('purged')).toHaveLength(2);
+    });
+
+    it('has no switch without purged installations', async () => {
+      operatorCanRead(true);
+      servePackages(pluginPackage());
+      serveInstallations(installation());
+
+      renderPluginManager('/platform/plugins');
+
+      await rowOf('com.example.rollouts');
+      expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    });
+
+    it('tells installations of the same package apart by their shortened UUID', async () => {
+      serveReinstalled();
+
+      renderPluginManager('/platform/plugins');
+
+      await rowOf('com.example.rollouts');
+      await userEvent.click(screen.getByRole('switch', { name: 'Show purged (2)' }));
+
+      const shown = [installationId, purgedId, secondPurgedId].map((id) => {
+        const cell = screen.getByTitle(id);
+        expect(cell).toHaveTextContent(id.slice(0, 8));
+        return cell.textContent;
+      });
+      expect(new Set(shown).size).toBe(3);
+    });
+
+    it('shows a dash instead of a licence, enabled organizations and problems for a purged installation', async () => {
+      serveReinstalled();
+
+      renderPluginManager('/platform/plugins');
+
+      await rowOf('com.example.rollouts');
+      await userEvent.click(screen.getByRole('switch', { name: 'Show purged (2)' }));
+
+      const row = screen.getByTitle(purgedId).closest('tr') as HTMLElement;
+      const cells = within(row).getAllByRole('cell');
+      expect(within(row).queryByText('No licence required')).not.toBeInTheDocument();
+      expect(within(row).queryByText('1 failed')).not.toBeInTheDocument();
+      expect(within(row).queryByText('None')).not.toBeInTheDocument();
+      expect(cells.slice(-3).map((cell) => cell.textContent)).toEqual(['-', '-', '-']);
+    });
+
+    it('does not read as an empty list when every installation is purged', async () => {
+      operatorCanRead(true);
+      servePackages(pluginPackage());
+      serveInstallations(purged(purgedId), purged(secondPurgedId));
+
+      renderPluginManager('/platform/plugins');
+
+      expect(
+        await screen.findByText('No plugin is installed. 2 purged installations are hidden.'),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('switch', { name: 'Show purged (2)' })).toBeInTheDocument();
+    });
   });
 
   it('flags organizations whose capability registration failed or is pending', async () => {
@@ -174,7 +274,8 @@ describe('PluginInstallations', () => {
     renderPluginManager('/platform/plugins');
 
     await rowOf('com.example.rollouts');
-    expect(within(screen.getByRole('table')).queryAllByRole('button')).toEqual([]);
+    const buttons = within(screen.getByRole('table')).queryAllByRole('button');
+    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual(['Copy']);
     expect(screen.queryAllByRole('switch')).toEqual([]);
     expect(screen.getByRole('textbox', { name: 'Search plugins' })).toBeVisible();
   });
