@@ -56,3 +56,13 @@ A release-control correction after a reserved candidate gets a forward candidate
 - The preview polls every 30 s: the app disables refetch on window focus, and operators hand Environments over in a terminal.
 - The hand-over command shows `--org <organization>`, because octl needs an organization and the list spans all of them.
 - Request assertions use msw, as `react-query.md` prescribes for mutations.
+
+## 2026-12-03: Job Runner Deployment list
+
+- The product owner decided that Administration lists the job Runner Deployments behind `job_runner_deployments`. The card shows `job_runner_deployment_list` only once retired, between the number it explains and the preview, because before retirement the card shows no number either.
+- Rows per Deployment in Data Plane order; the organization is named on its first row only. The preview groups by having one row per organization, which cannot hold 8 attributes per Deployment. A merged `rowSpan` cell was the first draft; the reviews preferred the blank cell as one concept fewer.
+- `mode` is shown raw (like the preview's Runner type); `reason` is text. `runner_job_reserved` reads "Failed, Runner job awaiting stop evidence", the Maintenance card's words for the same state. The date column is "Created" because it is `created_at`, not the time of failure.
+- An empty list mirrors the preview's empty state. A missing field (older Data Plane) adds nothing, so the card looks as before.
+- The count's label says "may still run" instead of "still running": the Data Plane counts failed Deployments whose Runner job is still reserved, because a watchdog failure is no proof that the Runner stopped. Separate `fix` commit.
+- Saving deployment settings re-reads the GET (`await invalidateQueries`) instead of caching the PUT answer, for both cards: the PUT answer lacks the list, and a poll sent before the PUT must not bring back the old revision. The mutation stays pending until the GET lands, so the card changes once.
+- The re-read is asserted in the existing retire test, which needs a GET handler anyway.

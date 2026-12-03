@@ -51,3 +51,10 @@ Keep the candidate header and documentation entry aligned with the corrected rel
 - The app's QueryClient sets `refetchOnWindowFocus: false` and a 60 s `staleTime`, while card tests use `staleTime: Infinity`. A query that must follow changes made elsewhere needs its own `refetchInterval`.
 - antd `message` toasts repeat card texts; assert alerts with their full text, not a prefix.
 - `apps/main/scripts/platform-settings-live_test.mjs --build <dir>` bundles the Configuration page. Serving that bundle with fixture JSON from a small Playwright script gives a backend-free visual check.
+
+## 2026-12-03: Job Runner Deployment list
+
+- When the PUT answer is a different representation than the GET, `setQueryData` with it erases GET-only fields for every component sharing the query. React Query 5 waits for a promise returned from `onSuccess`, so `await invalidateQueries` keeps `mutateAsync` pending until the fresh GET; its default `cancelRefetch` also drops a poll already in flight.
+- `server.listen()` in `setupTests.js` keeps msw's default `onUnhandledRequest: 'warn'`: an unhandled refetch goes to the network and, with React Query's retries, times the test out instead of failing clearly. Give every request a flow triggers a handler.
+- vitest runs with `retry: 1`, so a deliberate break lists its failure twice; dedupe output by test name with care, or one break's line hides the next.
+- `formatDate(..., DATE_MONTH_YEAR_HOUR_MINUTE)` renders `30 Nov 2026, 09:12 UTC` under `TZ=UTC`, so date cells can be asserted exactly; set `timezoneId: 'UTC'` in Playwright for matching screenshots.
