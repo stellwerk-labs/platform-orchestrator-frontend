@@ -34,7 +34,8 @@ export const Administration = () => {
     <Flex vertical>
       <Typography.Title level={1}>Administration</Typography.Title>
       <Tabs
-        activeKey={items.find(({ key }) => location.pathname.startsWith(key))?.key}
+        // A URL without a tab selects none; undefined would make antd select the first tab.
+        activeKey={items.find(({ key }) => location.pathname.startsWith(key))?.key ?? ''}
         items={items}
         onChange={(path) => void navigate(path)}
       />

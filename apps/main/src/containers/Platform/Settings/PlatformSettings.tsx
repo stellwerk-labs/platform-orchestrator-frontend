@@ -61,7 +61,7 @@ export const platformSettingsRoute: RouteObject = {
   path: 'platform/settings',
   element: <PlatformSettingsGate />,
   children: [
-    // Bookmarks and upgrade guides open this URL to turn on maintenance.
+    // Operators came to this URL mostly to turn on maintenance before an upgrade.
     { index: true, element: <Navigate to={'maintenance'} replace /> },
     ...settingsPages.map(({ path, name, Card }) => ({
       path,

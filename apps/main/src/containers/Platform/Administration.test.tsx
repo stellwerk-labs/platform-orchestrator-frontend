@@ -83,6 +83,14 @@ describe('Administration', () => {
     expect(tabNames()).toEqual(['Plugin Manager']);
   });
 
+  it('selects no tab on a settings URL the user has no tab for', async () => {
+    show(['plugin_manager_read'], '/platform/settings/maintenance');
+    expect(await screen.findByRole('tab', { name: 'Plugin Manager' })).toHaveAttribute(
+      'aria-selected',
+      'false',
+    );
+  });
+
   it('does not mount administration sections without platform permission', async () => {
     show([]);
     expect(await screen.findByText('Administration is restricted')).toBeInTheDocument();
