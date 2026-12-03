@@ -280,8 +280,13 @@ describe('Native control delivery receipts (frontend wire fixtures only)', () =>
     current = { ...receipt, action: 'deny' };
     setup(heldExecution('awaiting_approval'));
     expect(screen.queryByRole('button', { name: /local plan/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Approve and continue' })).toBeEnabled();
-    await userEvent.click(screen.getByRole('button', { name: 'Deny and end' }));
+    const approve = screen.getByRole('button', { name: 'Approve and continue' });
+    const deny = screen.getByRole('button', { name: 'Deny and end' });
+    expect(approve).toBeEnabled();
+    // Approving a hold creates the resources again, so it is the disruptive choice here.
+    expect(approve.classList.contains('ant-btn-dangerous')).toBe(true);
+    expect(deny.classList.contains('ant-btn-dangerous')).toBe(false);
+    await userEvent.click(deny);
     const dialog = screen.getByRole('dialog', { name: 'Confirm Native pipeline control' });
     expect(within(dialog).getByText(/the state is empty, but the last successful/)).toBeVisible();
     expect(within(dialog).getByText(/ends without an apply/)).toBeVisible();

@@ -149,8 +149,8 @@ const NativeControlActions = ({ actorId, ...props }: Props & { actorId: string }
         {controls.map((action) => (
           <Button
             key={action}
-            danger={action === 'deny' || action === 'cancel'}
-            type={action === 'approve' ? 'primary' : 'default'}
+            danger={action === 'cancel' || action === (held ? 'approve' : 'deny')}
+            type={action === 'approve' && !held ? 'primary' : 'default'}
             disabled={
               disabled ||
               ((action === 'approve' || action === 'deny') && !progress.subject) ||
