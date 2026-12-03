@@ -42,7 +42,7 @@ export type RolloutStep = {
   status: string;
   code?: string;
   outcome?: {
-    verdict: 'allow' | 'deny';
+    verdict: 'allow' | 'deny' | 'hold';
     meaning?: string;
     tool_id?: string;
     tool_name?: string;
