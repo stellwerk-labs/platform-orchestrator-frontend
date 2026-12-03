@@ -66,3 +66,17 @@ A release-control correction after a reserved candidate gets a forward candidate
 - The count's label says "may still run" instead of "still running": the Data Plane counts failed Deployments whose Runner job is still reserved, because a watchdog failure is no proof that the Runner stopped. Separate `fix` commit.
 - Saving deployment settings re-reads the GET (`await invalidateQueries`) instead of caching the PUT answer, for both cards: the PUT answer lacks the list, and a poll sent before the PUT must not bring back the old revision. The mutation stays pending until the GET lands, so the card changes once.
 - The re-read is asserted in the existing retire test, which needs a GET handler anyway.
+
+## 2026-12-03: One Administration page per installation setting
+
+- The owner asked for own navigation entries and pages for cards that do not belong together. 4 topics, 4 tabs under `/platform/settings/<page>`: Sessions, Cost estimates, Maintenance, Job Runners, in the old card order. No 2 cards share a page: Maintenance and Job Runner retirement read the same Data Plane resource, but one is a recurring pause for upgrades and the other a one-time migration whose page can go once it is done. A card's own parts (drain status, Runner preview, Deployment list) stay with it.
+- Tab labels name the topic, card titles the setting. Each page keeps the h2 and the "apply to every organization" line of the old Configuration page.
+- `/platform/settings` is the gate's index and redirects to Maintenance: operators came to the old page mostly to turn maintenance on before an upgrade, which the chart's upgrade guide tells them to do. The guides name the tab, not the URL, so they need their own update. `/platform` still opens the first tab the user may see; a URL without a tab selects none.
+- Tabs and routes come from one `settingsPages` list.
+
+## 2026-12-03: Maintenance status and action
+
+- The owner: the button showed the state (green "OFF") while a click turned maintenance on. The existing Alert is the status and names it ("Maintenance mode is off." / "is on."). No extra Tag: the planning review found it would show the same fact twice next to the Alert, with a second colour rule.
+- The button names the action. Enabling is the disruptive one: `danger` button and a danger OK in its confirmation, as for retiring job Runners. Disabling is a primary button, like the cards' Save buttons. A green button (the owner's "other styling" read literally) was dropped: no other Console button is green, and its text has about 2.2:1 contrast on the light theme's card background. The danger red misses WCAG AA too (3.1:1, AA needs 4.5:1), for every danger control in the Console; that is a theme fix (`colorError` in `lightHighContrastTheme`) for its own PR.
+- `aria-pressed` is gone: an action whose label changes with the state is not a toggle.
+- Levels are not built. The status and the action are ternaries on `enabled` and on the target `enable`; a level turns them into lookups and renders one button per target.
