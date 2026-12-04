@@ -105,6 +105,8 @@ export const MaintenanceSettingsCard = ({ canWrite }: { canWrite: boolean }) => 
               key={target}
               type={target === 'off' ? 'primary' : 'default'}
               danger={target !== 'off'}
+              aria-label={levels[target].action}
+              aria-busy={save.isPending}
               disabled={!canWrite || save.isPending}
               loading={save.isPending}
               onClick={() => confirm(target)}>

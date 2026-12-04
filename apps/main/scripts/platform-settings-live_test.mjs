@@ -42,21 +42,19 @@ if (process.argv[2] === '--build') {
       off: ['Resume deployments', 'Accept new deployments again?'],
     };
     const action = (level) => page.getByRole('button', { name: actions[level][0], exact: true });
-    const openConfirmation = async (level) => {
-      await action(level).click();
-      return page
-        .getByRole('dialog', { name: actions[level][1] })
-        .getByRole('button', { name: actions[level][0], exact: true });
-    };
+    const dialog = (level) => page.getByRole('dialog', { name: actions[level][1] });
+    const confirmation = (level) =>
+      dialog(level).getByRole('button', { name: actions[level][0], exact: true });
     const changeMaintenance = async (level) => {
-      const confirm = await openConfirmation(level);
+      await action(level).click();
       const saving = page.waitForResponse(
         (candidate) => candidate.url() === deployments && candidate.request().method() === 'PUT',
       );
-      await confirm.click();
+      await confirmation(level).click();
       const response = await saving;
       assert.equal(response.status(), 200);
       assert.deepEqual(response.request().postDataJSON(), { maintenance: level });
+      await expect(dialog(level)).toBeHidden({ timeout: 15000 });
       return (await response.json()).revision;
     };
     const assertReadiness = async (maintenance, revision, state) => {
@@ -145,7 +143,7 @@ if (process.argv[2] === '--build') {
       'PASS real Core/DP readiness and immediate removal of stale ready after resume\n',
     );
     const currentRevision = await changeMaintenance('drain');
-    const staleConfirm = await openConfirmation('off');
+    await action('off').click();
     const changed = await context.request.put(deployments, {
       headers: { Origin: url, 'If-Match': `"${currentRevision}"` },
       data: { maintenance: 'pause' },
@@ -155,10 +153,11 @@ if (process.argv[2] === '--build') {
     const staleWrite = page.waitForResponse(
       (response) => response.url() === deployments && response.request().method() === 'PUT',
     );
-    await staleConfirm.click();
+    await confirmation('off').click();
     const refused = await staleWrite;
     assert.equal(refused.status(), 412);
     assert.equal(refused.request().headers()['if-match'], `"${currentRevision}"`);
+    await expect(dialog('off')).toBeHidden({ timeout: 15000 });
     await expect(
       page.getByText('These settings changed elsewhere. Reload them before saving again.').first(),
     ).toBeVisible();

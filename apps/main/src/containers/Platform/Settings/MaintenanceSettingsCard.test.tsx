@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from 'antd';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -25,6 +25,7 @@ const originalBase = AXIOS_INSTANCE.defaults.baseURL;
 let settings: DeploymentSettings;
 let status: MaintenanceStatus;
 let writes: { body: unknown; ifMatch: string | undefined }[];
+let beforeWrite: Promise<void> | undefined;
 const fixture = createServer((request, response) => {
   response.setHeader('Content-Type', 'application/json');
   if (request.method === 'GET') {
@@ -34,17 +35,21 @@ const fixture = createServer((request, response) => {
   let raw = '';
   request.on('data', (chunk) => (raw += chunk.toString()));
   request.on('end', () => {
-    const body = JSON.parse(raw);
-    writes.push({ body, ifMatch: request.headers['if-match'] });
-    settings = { ...settings, ...body, revision: settings.revision + 1 };
-    if (body.maintenance !== undefined) settings.enabled = body.maintenance !== 'off';
-    status = {
-      ...status,
-      enabled: settings.enabled,
-      maintenance: settings.maintenance,
-      revision: settings.revision,
+    const write = () => {
+      const body = JSON.parse(raw);
+      writes.push({ body, ifMatch: request.headers['if-match'] });
+      settings = { ...settings, ...body, revision: settings.revision + 1 };
+      if (body.maintenance !== undefined) settings.enabled = body.maintenance !== 'off';
+      status = {
+        ...status,
+        enabled: settings.enabled,
+        maintenance: settings.maintenance,
+        revision: settings.revision,
+      };
+      response.end(JSON.stringify(settings));
     };
-    response.end(JSON.stringify(settings));
+    if (beforeWrite) void beforeWrite.then(write);
+    else write();
   });
 });
 
@@ -54,6 +59,7 @@ beforeAll(async () => {
   server.close();
 });
 beforeEach(() => {
+  beforeWrite = undefined;
   writes = [];
 });
 afterEach(() => clients.splice(0).forEach((client) => client.clear()));
@@ -199,6 +205,28 @@ describe('maintenance levels', () => {
     renderCard('off', { canWrite: false });
     expect(screen.getByRole('button', { name: 'Drain accepted work' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Pause progression' })).toBeDisabled();
+  });
+
+  it('keeps the action name while a maintenance update is saving', async () => {
+    let release!: () => void;
+    beforeWrite = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    renderCard('off');
+    const action = () => screen.getByRole('button', { name: 'Pause progression' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Drain accepted work' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Drain accepted work?' });
+    try {
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Drain accepted work' }));
+      expect(action()).toBeDisabled();
+      expect(action()).toHaveAttribute('aria-busy', 'true');
+    } finally {
+      release();
+    }
+
+    await waitFor(() => expect(action()).toBeEnabled());
+    expect(action()).toHaveAttribute('aria-busy', 'false');
   });
 
   it('warns that pausing a drain leaves open Rollouts open', async () => {

@@ -76,3 +76,4 @@ Keep the candidate header and documentation entry aligned with the corrected rel
 
 - Ant Design's danger Button uses the same error color for outlined text and solid fill. Hover and active use separate tokens. Browser contrast checks need the actual Console theme.
 - Console's focused CI-equivalent Vitest invocation needs `TZ=UTC` and `VITE_BASE_URL=http://example.com`. Pass `--silent=true` before positional test paths.
+- Chromium kept a zero-width, zero-opacity Ant Design loading icon in the button's accessible name after the request settled. Compare the accessibility tree with GET/PUT revision traces before diagnosing a stale UI cache.
