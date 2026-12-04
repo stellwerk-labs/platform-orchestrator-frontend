@@ -6,7 +6,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { load } from 'js-yaml';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '@src/i18n/i18n';
 
@@ -25,6 +25,10 @@ import type {
 import { server } from '@src/testing-utils/mswServer';
 
 import { Pipelines } from './Pipelines';
+
+// These tests talk to a real local HTTP server and take about 1 s here, but about 5 s on a hosted CI runner,
+// which is the default limit: they timed out in 2 of 3 hosted runs of one commit.
+vi.setConfig({ testTimeout: 15_000 });
 
 const originalBase = AXIOS_INSTANCE.defaults.baseURL;
 const checks = [
