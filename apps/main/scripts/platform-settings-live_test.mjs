@@ -34,14 +34,39 @@ if (process.argv[2] === '--build') {
   try {
     const page = await context.newPage();
     const openTab = (name) => page.getByRole('tab', { name, exact: true }).click();
-    const enableMaintenance = page.getByRole('button', {
-      name: 'Enable maintenance mode',
-      exact: true,
-    });
-    const disableMaintenance = page.getByRole('button', {
-      name: 'Disable maintenance mode',
-      exact: true,
-    });
+    const deployments = `${url}/platform-settings/deployments`;
+    const maintenanceStatus = `${url}/platform-settings/maintenance-status`;
+    const actions = {
+      drain: ['Drain accepted work', 'Drain accepted work?'],
+      pause: ['Pause progression', 'Pause progression?'],
+      off: ['Resume deployments', 'Accept new deployments again?'],
+    };
+    const action = (level) => page.getByRole('button', { name: actions[level][0], exact: true });
+    const openConfirmation = async (level) => {
+      await action(level).click();
+      return page
+        .getByRole('dialog', { name: actions[level][1] })
+        .getByRole('button', { name: actions[level][0], exact: true });
+    };
+    const changeMaintenance = async (level) => {
+      const confirm = await openConfirmation(level);
+      const saving = page.waitForResponse(
+        (candidate) => candidate.url() === deployments && candidate.request().method() === 'PUT',
+      );
+      await confirm.click();
+      const response = await saving;
+      assert.equal(response.status(), 200);
+      assert.deepEqual(response.request().postDataJSON(), { maintenance: level });
+      return (await response.json()).revision;
+    };
+    const assertReadiness = async (maintenance, revision, state) => {
+      const response = await context.request.get(maintenanceStatus);
+      assert.equal(response.status(), 200);
+      const status = await response.json();
+      assert.equal(status.maintenance, maintenance);
+      assert.equal(status.revision, revision);
+      assert.equal(status.state, state);
+    };
     const pageErrors = [];
     page.on('pageerror', (error) => pageErrors.push(error.message));
     page.on('response', (response) => {
@@ -58,12 +83,12 @@ if (process.argv[2] === '--build') {
     assert.equal(settingsRequests.length, 0, 'a denied user fetched installation settings');
     await page.goto(`${url}/fixture/session?role=reader`);
     await expect(page.getByRole('heading', { name: 'Maintenance', exact: true })).toBeVisible();
-    await expect(enableMaintenance).toBeDisabled();
+    await expect(action('pause')).toBeDisabled();
     await openTab('Sessions');
     await expect(page.getByLabel('Console inactivity timeout')).toBeDisabled();
-    const forbidden = await context.request.put(`${url}/platform-settings/deployments`, {
+    const forbidden = await context.request.put(deployments, {
       headers: { Origin: url, 'If-Match': '"1"' },
-      data: { enabled: true },
+      data: { maintenance: 'pause' },
     });
     assert.equal(forbidden.status(), 403);
     process.stdout.write('PASS real IAM platform read/write separation and denied GUI gate\n');
@@ -90,51 +115,58 @@ if (process.argv[2] === '--build') {
     );
 
     await openTab('Maintenance');
-    await enableMaintenance.click();
-    await page.getByRole('button', { name: 'Enable maintenance', exact: true }).click();
-    await expect(disableMaintenance).toBeVisible();
+    const drained = await changeMaintenance('drain');
+    await expect(
+      page.getByText(
+        'Ready for maintenance. Accepted work has finished and no Rollout remains open.',
+        {
+          exact: true,
+        },
+      ),
+    ).toBeVisible();
+    await assertReadiness('drain', drained, 'ready');
+    const paused = await changeMaintenance('pause');
     await expect(
       page.getByText('Ready for maintenance. Accepted work has finished and plugins are paused.', {
         exact: true,
       }),
     ).toBeVisible();
-    await disableMaintenance.click();
-    await page.getByRole('button', { name: 'Resume deployments', exact: true }).click();
-    await expect(enableMaintenance).toBeVisible();
+    await assertReadiness('pause', paused, 'ready');
+    const resumed = await changeMaintenance('off');
+    await expect(action('pause')).toBeVisible();
     await expect(
       page.getByText('Ready for maintenance. Accepted work has finished and plugins are paused.', {
         exact: true,
       }),
     ).not.toBeVisible();
     await expect(page.getByText('The installation accepts work.', { exact: true })).toBeVisible();
+    await assertReadiness('off', resumed, 'running');
     process.stdout.write(
       'PASS real Core/DP readiness and immediate removal of stale ready after resume\n',
     );
-    await enableMaintenance.click();
-    await page.getByRole('button', { name: 'Enable maintenance', exact: true }).click();
-    await disableMaintenance.click();
-    await expect(
-      page.getByRole('button', { name: 'Resume deployments', exact: true }),
-    ).toBeVisible();
-    const before = await (await context.request.get(`${url}/platform-settings/deployments`)).json();
-    const changed = await context.request.put(`${url}/platform-settings/deployments`, {
-      headers: { Origin: url, 'If-Match': `"${before.revision}"` },
-      data: { enabled: true },
+    const currentRevision = await changeMaintenance('drain');
+    const staleConfirm = await openConfirmation('off');
+    const changed = await context.request.put(deployments, {
+      headers: { Origin: url, 'If-Match': `"${currentRevision}"` },
+      data: { maintenance: 'pause' },
     });
     assert.equal(changed.status(), 200);
-    await page.waitForResponse(
-      (response) =>
-        new URL(response.url()).pathname === '/platform-settings/deployments' &&
-        response.request().method() === 'GET',
-      { timeout: 15000 },
+    const newerRevision = (await changed.json()).revision;
+    const staleWrite = page.waitForResponse(
+      (response) => response.url() === deployments && response.request().method() === 'PUT',
     );
-    await page.getByRole('button', { name: 'Resume deployments', exact: true }).click();
+    await staleConfirm.click();
+    const refused = await staleWrite;
+    assert.equal(refused.status(), 412);
+    assert.equal(refused.request().headers()['if-match'], `"${currentRevision}"`);
     await expect(
       page.getByText('These settings changed elsewhere. Reload them before saving again.').first(),
     ).toBeVisible();
-    const after = await (await context.request.get(`${url}/platform-settings/deployments`)).json();
-    assert.equal(after.enabled, true, 'stale modal overwrote another operator revision');
+    const after = await (await context.request.get(deployments)).json();
+    assert.equal(after.maintenance, 'pause');
+    assert.equal(after.revision, newerRevision);
     await page.getByRole('button', { name: 'Reload settings', exact: true }).click();
+    await changeMaintenance('off');
     process.stdout.write(
       'PASS delayed confirmation cannot overwrite a newer maintenance revision\n',
     );
