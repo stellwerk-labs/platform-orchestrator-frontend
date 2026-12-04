@@ -169,7 +169,7 @@ describe('job Runner retirement', () => {
     expect(retireButton()).not.toBeInTheDocument();
   });
 
-  it('lists the job Runner Deployments that may still run, grouped by organization, and how they clear', () => {
+  it('lists the job Runner Deployments that may still run and how they clear', () => {
     renderCard({ settings: retired(2, deploymentList) });
     const texts = (row: HTMLElement, role: 'cell' | 'columnheader') =>
       within(row)
@@ -198,7 +198,7 @@ describe('job Runner retirement', () => {
       '30 Nov 2026, 09:12 UTC',
     ]);
     expect(texts(screen.getByRole('row', { name: /5d1e7f30/ }), 'cell')).toEqual([
-      '',
+      'acme',
       'shop',
       'staging',
       '5d1e7f30-9a2b-4c6d-8e0f-1a2b3c4d5e6f',
@@ -215,6 +215,27 @@ describe('job Runner retirement', () => {
         'octl deployments acknowledge-outcome <deployment> --org <organization> --reason <text>',
       ),
     ).toBeVisible();
+  });
+
+  it('keeps the organization and a reason added by a newer Data Plane visible on the next page', async () => {
+    const deployment = deploymentList.deployments[0]!;
+    const deployments = Array.from({ length: 11 }, (_, i) => ({
+      ...deployment,
+      deployment_id: `deployment-${i}`,
+      reason: i === 10 ? 'awaiting_reconciliation' : 'executing',
+    }));
+    renderCard({ settings: retired(11, { deployments, truncated: false }) });
+    expect(screen.getByRole('row', { name: /deployment-0/ })).toBeVisible();
+    expect(screen.queryByRole('row', { name: /deployment-10/ })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByTitle('Next Page'));
+
+    const row = screen.getByRole('row', { name: /deployment-10/ });
+    expect(within(row).getByRole('cell', { name: 'acme' })).toBeVisible();
+    expect(
+      within(row).getByRole('cell', { name: 'Unknown reason (awaiting_reconciliation)' }),
+    ).toBeVisible();
+    expect(screen.queryByRole('row', { name: /deployment-0/ })).not.toBeInTheDocument();
   });
 
   it('says when more job Runner Deployments may still run than are listed', () => {

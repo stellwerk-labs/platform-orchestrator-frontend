@@ -9,9 +9,15 @@ type Deployment = JobRunnerDeploymentList['deployments'][number];
 const acknowledgeCommand =
   'octl deployments acknowledge-outcome <deployment> --org <organization> --reason <text>';
 
-const reasonText = {
-  executing: 'Still running',
-  runner_job_reserved: 'Failed, Runner job awaiting stop evidence',
+const reasonText = (reason: string) => {
+  switch (reason) {
+    case 'executing':
+      return 'Still running';
+    case 'runner_job_reserved':
+      return 'Failed, Runner job awaiting stop evidence';
+    default:
+      return `Unknown reason (${reason})`;
+  }
 };
 
 export const JobRunnerDeployments = ({
@@ -34,21 +40,16 @@ export const JobRunnerDeployments = ({
       <Table<Deployment>
         size={'small'}
         rowKey={'deployment_id'}
-        pagination={false}
+        pagination={{ hideOnSinglePage: true }}
         dataSource={deployments}
         columns={[
-          {
-            title: 'Organization',
-            // Rows arrive ordered by organization, so each one is named once.
-            render: (_, { org_id }, index) =>
-              deployments[index - 1]?.org_id === org_id ? null : org_id,
-          },
+          { title: 'Organization', dataIndex: 'org_id' },
           { title: 'Project', dataIndex: 'project_id' },
           { title: 'Environment', dataIndex: 'env_id' },
           { title: 'Deployment', dataIndex: 'deployment_id' },
           { title: 'Runner', dataIndex: 'runner_id' },
           { title: 'Mode', dataIndex: 'mode' },
-          { title: 'Why it counts', render: (_, { reason }) => reasonText[reason] },
+          { title: 'Why it counts', render: (_, { reason }) => reasonText(reason) },
           {
             title: 'Created',
             render: (_, { created_at }) =>

@@ -101,7 +101,11 @@ export const PluginInstallations = () => {
       title: 'Installation',
       key: 'installation_id',
       render: (_, { installation_id }) => (
-        <Typography.Text code copyable={{ text: installation_id }} title={installation_id}>
+        <Typography.Text
+          code
+          copyable={{ text: installation_id }}
+          title={installation_id}
+          style={{ whiteSpace: 'nowrap' }}>
           {shortInstallationId(installation_id)}
         </Typography.Text>
       ),

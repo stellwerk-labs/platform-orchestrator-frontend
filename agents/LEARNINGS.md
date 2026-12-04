@@ -71,3 +71,8 @@ Keep the candidate header and documentation entry aligned with the corrected rel
 
 - The enabled alias cannot distinguish drain from pause. Compare the explicit maintenance level as well as revision and enabled before claiming readiness or exposing drain.
 - The old pause does not permit Rollout cancellation, although pipeline controls remain available. User-facing instructions must distinguish the two.
+
+## 2026-12-04: Administration follow-ups
+
+- Ant Design's danger Button uses the same error color for outlined text and solid fill. Hover and active use separate tokens. Browser contrast checks need the actual Console theme.
+- Console's focused CI-equivalent Vitest invocation needs `TZ=UTC` and `VITE_BASE_URL=http://example.com`. Pass `--silent=true` before positional test paths.

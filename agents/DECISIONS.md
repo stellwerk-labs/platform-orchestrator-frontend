@@ -87,3 +87,8 @@ A release-control correction after a reserved candidate gets a forward candidate
 - Drain requires the DP's explicit `maintenance` field and Core's positive `drain_supported` at the matching revision, level and enabled alias. Missing or stale evidence hides the action. Older APIs retain enabled-only writes.
 - The card owns the shared status query and passes its result to the readiness readout, so availability and readiness use one observation. Readiness also compares level, because a level-only mirror correction can retain the revision.
 - Real local HTTP requests exercise maintenance writes and read-after-write behavior. The existing prepared Pipelines timeout fix is included forward without altering its assertions.
+
+## 2026-12-04: Administration follow-ups
+
+- Paginate the bounded job Runner Deployment result locally. Repeat each organization so page boundaries never hide it, retain the Data Plane truncation warning and show unrecognized reasons verbatim.
+- Keep each abbreviated installation UUID next to its copy control. Set the destructive Button colors in the light theme, including hover and active, at component scope.

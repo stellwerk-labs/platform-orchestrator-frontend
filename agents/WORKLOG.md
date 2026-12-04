@@ -85,3 +85,8 @@ Prepared the forward candidate header and README link for the reviewed embedded-
 - Remaining evidence boundary: no hosted CI, real browser screenshot, backend final-set upgrade or full cluster E2E is claimed here. Parent coordinates final fresh review and integration/publication.
 
 Final fresh review by an independent reviewer approved the corrected Console diff,5 concepts,no blockers. Prepared timeout committed separately as4e4ca48; maintenance behavior/docs remain the feature commit.
+
+## 2026-12-04: Administration follow-ups
+
+- Paginated the job Runner Deployment listing and kept organization and unknown reason readable. Kept the installation UUID beside its copy control and set higher-contrast light-theme danger colors. See `DECISIONS.md` and `LEARNINGS.md`.
+- Focused CI-equivalent Vitest passed 55 tests, and repository ESLint, TypeScript and touched-file Prettier passed. The optional browser fixture now uses the Light theme and drives drain, pause, resume and stale confirmation using the running API. Its real backend qualification is recorded separately.

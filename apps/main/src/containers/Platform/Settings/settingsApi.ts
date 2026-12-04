@@ -31,7 +31,7 @@ export interface JobRunnerDeploymentList {
     deployment_id: string;
     runner_id: string;
     mode: string;
-    reason: 'executing' | 'runner_job_reserved';
+    reason: string;
     created_at: string;
   }[];
   truncated: boolean;
