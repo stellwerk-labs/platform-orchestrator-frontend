@@ -10,8 +10,11 @@ export interface SessionPolicy extends SettingsMetadata {
   cli_token_ttl: string;
 }
 export type SessionPolicyValues = Pick<SessionPolicy, 'browser_idle_timeout' | 'cli_token_ttl'>;
+export type MaintenanceLevel = 'off' | 'drain' | 'pause';
 export interface DeploymentSettings extends SettingsMetadata {
   enabled: boolean;
+  // Absent on Data Planes that support only the original pause switch.
+  maintenance?: MaintenanceLevel;
   executing_deployments: number;
   queued_deployments: number;
   job_runners_retired: boolean;
@@ -33,11 +36,12 @@ export interface JobRunnerDeploymentList {
   }[];
   truncated: boolean;
 }
-export interface DeploymentSettingsChange {
-  enabled?: boolean;
+export type DeploymentSettingsChange = (
+  { enabled?: boolean; maintenance?: never } | { maintenance: MaintenanceLevel; enabled?: never }
+) & {
   // One-way: the Data Plane refuses false once job Runners are retired.
   job_runners_retired?: true;
-}
+};
 export interface CostEstimation extends SettingsMetadata {
   enabled: boolean;
   api_key_configured: boolean;
@@ -111,6 +115,8 @@ export const settingsErrorMessage = (error: unknown) => {
 export interface MaintenanceStatus {
   revision: number;
   enabled: boolean;
+  maintenance?: MaintenanceLevel;
+  drain_supported?: boolean;
   state: 'running' | 'resuming' | 'draining' | 'ready' | 'unknown';
   diagnostic?: string;
   data_plane?: {
@@ -126,6 +132,8 @@ export interface MaintenanceStatus {
     plugin_id: string;
     revision: number;
     enabled: boolean;
+    maintenance?: MaintenanceLevel;
+    open_operations?: number;
     unresolved: number;
     parked: number;
     diagnostic?: string;

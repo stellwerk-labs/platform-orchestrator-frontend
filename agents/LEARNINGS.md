@@ -66,3 +66,8 @@ Keep the candidate header and documentation entry aligned with the corrected rel
 - The hardcoded-colour lint rule matches any property key containing `color` with a literal value, also in test tables (`actionColor: 'ant-btn-...'`). Name such keys `...Class`.
 - `testing-library/render-result-naming-convention` rejects helpers named `render*` that return something else, such as a router.
 - Backend-free screenshots with the Console themes: an entry under the ignored `apps/main/test-reports/`, built in vite lib mode and served by Playwright `page.route` with fixture JSON. An entry outside the repo cannot resolve bare imports.
+
+## 2026-12-04: Maintenance compatibility
+
+- The enabled alias cannot distinguish drain from pause. Compare the explicit maintenance level as well as revision and enabled before claiming readiness or exposing drain.
+- The old pause does not permit Rollout cancellation, although pipeline controls remain available. User-facing instructions must distinguish the two.

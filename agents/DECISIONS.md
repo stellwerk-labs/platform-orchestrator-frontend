@@ -80,3 +80,10 @@ A release-control correction after a reserved candidate gets a forward candidate
 - The button names the action. Enabling is the disruptive one: `danger` button and a danger OK in its confirmation, as for retiring job Runners. Disabling is a primary button, like the cards' Save buttons. A green button (the owner's "other styling" read literally) was dropped: no other Console button is green, and its text has about 2.2:1 contrast on the light theme's card background. The danger red misses WCAG AA too (3.1:1, AA needs 4.5:1), for every danger control in the Console; that is a theme fix (`colorError` in `lightHighContrastTheme`) for its own PR.
 - `aria-pressed` is gone: an action whose label changes with the state is not a toggle.
 - Levels are not built. The status and the action are ternaries on `enabled` and on the target `enable`; a level turns them into lookups and renders one button per target.
+
+## 2026-12-04: Maintenance levels for the final RC
+
+- One `off | drain | pause` lookup supplies status, explanation, target action and confirmation. Each state offers the other supported states; only resume uses the primary style, and transitions into maintenance use danger styling.
+- Drain requires the DP's explicit `maintenance` field and Core's positive `drain_supported` at the matching revision, level and enabled alias. Missing or stale evidence hides the action. Older APIs retain enabled-only writes.
+- The card owns the shared status query and passes its result to the readiness readout, so availability and readiness use one observation. Readiness also compares level, because a level-only mirror correction can retain the revision.
+- Real local HTTP requests exercise maintenance writes and read-after-write behavior. The existing prepared Pipelines timeout fix is included forward without altering its assertions.

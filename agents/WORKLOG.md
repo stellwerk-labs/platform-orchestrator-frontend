@@ -73,3 +73,15 @@ Prepared the forward candidate header and README link for the reviewed embedded-
 - The live browser scripts open the tab they test and use the new button names (not run: they need the real IAM/Data Plane fixture).
 - Clean-code reviews at planning and before concluding; their changes: Alert instead of an extra Tag, primary instead of green for Disable, controlled tabs on a URL without a tab, one name for the target, a danger assertion for both actions, an honest redirect comment.
 - Platform and NavigationBar tests 68/68, TypeScript, full ESLint, Prettier and jscpd pass; jscpd finds 80 clones (79 before): the button and save-error tail of the Maintenance and job Runner cards, whose retry block 3 cards repeat (extracting it is its own PR). Backend-free screenshots of every page and both maintenance states, light and dark, are outside the repo. Open: guides still say "Administration → Configuration" and describe the old button. See DECISIONS.md and LEARNINGS.md.
+
+## 2026-12-04: Final RC maintenance controls and prepared test timeout
+
+- Isolated worktree `console-final-rc-20261204`, based on immutable `v1.8.0-rc.4` (`63026d2`). No publication, tag changes, repository-variable changes, Docker stacks or train-worktree writes.
+- Added `off | drain | pause` controls, per-level explanations and confirmations, matching-revision capability gating, level-specific readiness and per-plugin open-operation counts. Legacy Data Planes retain enabled-only writes. See `DECISIONS.md` and `docs/maintenance-levels.md`.
+- Included prepared timeout change `52eaeec3182838b5c725a43e711a87c5f41d4681` as an equivalent diff; its Pipelines test assertions are unchanged.
+- Fresh first-green review by the maintenance reviewer found no blockers (5 concepts). Acted on its minor finding: unavailable plugin reports now say state unknown and do not display default zero counts or running state; regression test included.
+- Verification: frozen-lockfile install reused 1233 cached packages with no lockfile change; `pnpm --filter main-app exec tsc --noEmit`, full `pnpm run lint`, touched-file Prettier check and `git diff --check` passed. With `TZ=UTC VITE_BASE_URL=http://example.com`, the combined maintenance/JobRunnerRetirementCard/PlatformSettings/Pipelines run passed 51 tests. After the diagnostic-row review fix, the maintenance file passed all 21 tests and changed-file ESLint passed. The other 31 test cases were unchanged after their green run.
+- Initial verification mistakes were environmental: omitted UTC affected an existing date assertion, and absent/wrong `VITE_BASE_URL` did not match generated permission handlers hardcoded to `http://example.com`. Corrected invocation, no product workaround or unrelated test edits.
+- Remaining evidence boundary: no hosted CI, real browser screenshot, backend final-set upgrade or full cluster E2E is claimed here. Parent coordinates final fresh review and integration/publication.
+
+Final fresh review by an independent reviewer approved the corrected Console diff,5 concepts,no blockers. Prepared timeout committed separately as4e4ca48; maintenance behavior/docs remain the feature commit.
