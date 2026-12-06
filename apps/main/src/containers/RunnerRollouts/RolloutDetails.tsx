@@ -37,6 +37,7 @@ const errors: Record<string, string> = {
   check_denied: 'A required check refused this plan.',
   approval_policy_denied: 'The plan exceeds the delegated policy bounds.',
   apply_outcome_unknown: 'Apply may have taken effect. Reconcile it before running it again.',
+  curl_failed: 'A required HTTP request failed before Apply.',
   task_outcome_unknown: 'A task may have taken effect. Reconcile it before running it again.',
   task_failed: 'A local task failed. Inspect its recorded step outcome.',
   plan_failed: 'The local plan failed.',
@@ -164,7 +165,7 @@ export const RolloutDetails = ({
       <Table
         size={'small'}
         pagination={false}
-        rowKey={'id'}
+        rowKey={(stage) => `${stage.phase}:${stage.id}`}
         dataSource={pipelineStages({
           definition,
           progress: { ...rollout, infrastructure_applied: rollout.infrastructure_applied ?? false },

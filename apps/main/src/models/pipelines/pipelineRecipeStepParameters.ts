@@ -4,5 +4,19 @@
  * Project deployment pipelines
  * OpenAPI spec version: 1.0.0
  */
+import type { PipelineRecipeStepParametersMethod } from './pipelineRecipeStepParametersMethod.ts';
+import type { PipelineRecipeStepParametersQuery } from './pipelineRecipeStepParametersQuery.ts';
 
-export type PipelineRecipeStepParameters = { [key: string]: unknown };
+export type PipelineRecipeStepParameters = {
+  /** @maxLength 4096 */
+  url?: string;
+  method?: PipelineRecipeStepParametersMethod;
+  /**
+   * @minimum 1
+   * @maximum 14400
+   */
+  timeout_seconds?: number;
+  abort_on_error?: boolean;
+  send_context?: boolean;
+  query?: PipelineRecipeStepParametersQuery;
+};

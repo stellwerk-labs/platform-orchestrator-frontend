@@ -141,3 +141,25 @@ it('preserves required checks and approval when applying a saved reviewed recipe
   });
   expect(stages.map((stage) => stage.id)).toEqual(['policy', 'approval', 'apply']);
 });
+
+it('renders approval selectors as the single canonical approval stage', () => {
+  const stages = pipelineStages({
+    ...execution,
+    definition: {
+      ...execution.definition,
+      strategy: 'reviewed',
+      steps: [
+        { id: 'cost', phase: 'plan_check', tool_id: 'cost-increase', parameters: {} },
+        { id: 'approval', phase: 'post_apply', tool_id: 'curl', parameters: {} },
+      ],
+    },
+    progress: { ...execution.progress, phase: 'awaiting_approval' },
+  });
+  expect(
+    stages.filter((stage) => stage.phase === 'deployment' && stage.id === 'approval'),
+  ).toHaveLength(1);
+  expect(stages.find((stage) => stage.id === 'cost')).toBeUndefined();
+  expect(
+    stages.find((stage) => stage.phase === 'post_apply' && stage.id === 'approval'),
+  ).toBeDefined();
+});

@@ -132,3 +132,29 @@ it.each(['pointer', 'keyboard'] as const)(
     expect(estimate).toHaveTextContent('Estimator: infracost v0.10.43');
   },
 );
+
+it('shows a curl warning for a task whose ID also names a built-in stage', () => {
+  render(
+    <StepOutcome
+      stage={{
+        id: 'apply',
+        name: 'apply',
+        phase: 'post_apply',
+        status: 'warning',
+        code: 'curl_timed_out',
+        outcome: { verdict: 'warning', tool_id: 'curl' },
+      }}
+      definition={{ id: 'recipe', version: 1, name: 'Direct', strategy: 'apply', steps: [] }}
+      rollout={{
+        id: 'test',
+        environment_id: 'env',
+        phase: 'completed',
+        revision: 1,
+        created_at: '',
+      }}
+    />,
+  );
+  expect(screen.getByText('Warning')).toBeVisible();
+  expect(screen.getByText('curl_timed_out')).toBeVisible();
+  expect(screen.queryByText('Succeeded')).not.toBeInTheDocument();
+});

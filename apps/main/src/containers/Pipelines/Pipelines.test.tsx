@@ -345,9 +345,14 @@ describe('Persisted project pipeline authoring', () => {
           phase: 'pre_plan',
           parameters: {},
         },
+        {
+          id: 'cost-increase',
+          tool_id: 'cost-increase',
+          phase: 'plan_check',
+          parameters: {},
+        },
       ],
       cost: { enabled: true },
-      approval: { mode: 'cost_non_increasing' },
     });
     expect(catalogue.versions).toEqual([]);
     expect(catalogue.policy.enabled).toBe(false);

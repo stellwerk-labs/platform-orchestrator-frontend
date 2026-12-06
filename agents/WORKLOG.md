@@ -91,3 +91,8 @@ Final fresh review by an independent reviewer approved the corrected Console dif
 - Paginated the job Runner Deployment listing and kept organization and unknown reason readable. Kept the installation UUID beside its copy control and set higher-contrast light-theme danger colors. See `DECISIONS.md` and `LEARNINGS.md`.
 - Focused CI-equivalent Vitest passed 55 tests, and repository ESLint, TypeScript and touched-file Prettier passed. The optional browser fixture now uses the Light theme and drives drain, pause, resume and stale confirmation using the running API. Its real backend qualification is recorded separately.
 - Chromium reproduced a stale loading icon in an enabled maintenance action's accessible name while the actual settings and readiness both held the current revision. Added stable names and `aria-busy`, exercised the name with a held real HTTP response and after settlement, and kept the browser selectors exact. Focused Vitest passed 56 tests with the regression. See `DECISIONS.md` and `LEARNINGS.md`.
+
+
+## 2026-12-06: Pipeline RC
+
+- Regenerated only the pipeline Orval project, added curl editing and outcome display, and checked TypeScript, focused formatting/lint, 60 Vitest cases and Chromium component fixtures. Two DeploymentOrigin failures reproduce on the original base. See `DECISIONS.md` and `LEARNINGS.md`.

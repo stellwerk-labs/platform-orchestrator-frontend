@@ -1,4 +1,9 @@
-import { CheckCircleOutlined, CloseCircleOutlined, InfoCircleOutlined } from '@ant-design/icons';
+import {
+  CheckCircleOutlined,
+  CloseCircleOutlined,
+  InfoCircleOutlined,
+  WarningOutlined,
+} from '@ant-design/icons';
 import { Button, Flex, Popover, Tag, Typography } from 'antd';
 
 import type { PipelineDefinition } from './deploymentPipelineApi';
@@ -14,6 +19,7 @@ const failedStatuses = new Set([
 ]);
 const successStatuses = new Set(['Completed', 'ok']);
 const taskVerdict = (stage: Stage, toolId?: string) => {
+  if (stage.status === 'warning' || stage.outcome?.verdict === 'warning') return 'Warning';
   if (stage.outcome?.verdict === 'deny') return 'Denied';
   if (failedStatuses.has(stage.status)) return 'Failed';
   if (toolId === 'validate-manifest') return 'Valid';
@@ -65,15 +71,24 @@ export const TaskOutcome = ({
   definition: PipelineDefinition;
 }) => {
   const failed = failedStatuses.has(stage.status) || stage.outcome?.verdict === 'deny';
-  const finished = failed || successStatuses.has(stage.status);
+  const warning = stage.status === 'warning' || stage.outcome?.verdict === 'warning';
+  const finished = failed || warning || successStatuses.has(stage.status);
   const toolId =
     stage.outcome?.tool_id ?? definition.steps.find((step) => step.id === stage.id)?.tool_id;
   return (
     <Flex vertical gap={4} align={'start'}>
       {finished && (
         <Tag
-          icon={failed ? <CloseCircleOutlined aria-hidden /> : <CheckCircleOutlined aria-hidden />}
-          color={failed ? 'error' : 'success'}>
+          icon={
+            warning ? (
+              <WarningOutlined aria-hidden />
+            ) : failed ? (
+              <CloseCircleOutlined aria-hidden />
+            ) : (
+              <CheckCircleOutlined aria-hidden />
+            )
+          }
+          color={warning ? 'warning' : failed ? 'error' : 'success'}>
           {taskVerdict(stage, toolId)}
         </Tag>
       )}

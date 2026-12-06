@@ -9,6 +9,8 @@ import { Alert, Flex, List, Tag, Typography } from 'antd';
 
 import type { PipelineRecipe, PipelineTool } from '@src/models/pipelines';
 
+import { approvalMode, isApprovalTool } from './pipelineApproval';
+
 type TaskPhase = PipelineRecipe['steps'][number]['phase'];
 
 export const PipelinePreview = ({
@@ -18,13 +20,16 @@ export const PipelinePreview = ({
   recipe: PipelineRecipe;
   tools: PipelineTool[];
 }) => {
+  const conditional = approvalMode(recipe) === 'cost_non_increasing';
+  const toolFor = (step: PipelineRecipe['steps'][number]) =>
+    tools.find((tool) => tool.id === step.tool_id && tool.phase === step.phase);
   const tasks = (phase: TaskPhase) =>
     recipe.steps
-      .filter((step) => step.phase === phase)
+      .filter((step) => step.phase === phase && !isApprovalTool(step.tool_id))
       .map((step) => ({
-        key: step.id,
-        title: tools.find((tool) => tool.id === step.tool_id)?.name ?? step.tool_id,
-        description: tools.find((tool) => tool.id === step.tool_id)?.description,
+        key: `task:${step.id}`,
+        title: toolFor(step)?.name ?? step.tool_id,
+        description: toolFor(step)?.description,
         icon: <CheckCircleOutlined aria-hidden />,
       }));
   const stages = [
@@ -50,14 +55,10 @@ export const PipelinePreview = ({
           ...tasks('plan_check'),
           {
             key: 'approval',
-            title:
-              recipe.approval?.mode === 'cost_non_increasing'
-                ? 'Conditional approval'
-                : 'Human approval',
-            description:
-              recipe.approval?.mode === 'cost_non_increasing'
-                ? 'Complete comparable cost does not increase: approve automatically. Increase or missing information: request human approval.'
-                : 'An authorized person approves this exact saved plan.',
+            title: conditional ? 'Conditional approval' : 'Human approval',
+            description: conditional
+              ? 'Complete comparable cost does not increase: approve automatically. Increase or missing information: request human approval.'
+              : 'An authorized person approves this exact saved plan.',
             icon: <SafetyCertificateOutlined aria-hidden />,
           },
         ]
@@ -71,11 +72,7 @@ export const PipelinePreview = ({
     ...tasks('post_apply'),
   ];
   const capabilities = [
-    ...new Set(
-      recipe.steps.flatMap(
-        (step) => tools.find((tool) => tool.id === step.tool_id)?.required_capabilities ?? [],
-      ),
-    ),
+    ...new Set(recipe.steps.flatMap((step) => toolFor(step)?.required_capabilities ?? [])),
   ];
   return (
     <Flex vertical gap={'small'}>

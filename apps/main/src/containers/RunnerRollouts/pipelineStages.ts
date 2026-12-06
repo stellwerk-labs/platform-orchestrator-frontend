@@ -1,3 +1,4 @@
+import { isApprovalTool } from '../Pipelines/pipelineApproval';
 import type { DeploymentPipeline, PipelineDefinition } from './deploymentPipelineApi';
 import type { RolloutStep } from './rolloutApi';
 
@@ -60,7 +61,12 @@ const builtinStage = (
 
 const taskStages = (definition: PipelineDefinition, progress: Progress, phase: string): Stage[] =>
   (definition.steps ?? [])
-    .filter((step) => step.phase === phase)
+    .filter(
+      (step) =>
+        step.phase === phase &&
+        !isApprovalTool(step.tool_id) &&
+        !(definition.strategy === 'plan' && step.tool_id === 'curl'),
+    )
     .map((step) => {
       const result = progress.steps?.find((item) => item.id === step.id);
       const failed = progress.phase === 'post_failed' && progress.failed_step === step.id;
@@ -85,6 +91,11 @@ export const pipelineStages = ({ definition, progress }: DeploymentPipeline): St
   const reviewed =
     definition.strategy === 'reviewed' ||
     (definition.strategy === 'apply_saved' && definition.intended_strategy === 'reviewed');
+  const savedCurl = new Set(
+    definition.strategy === 'apply_saved'
+      ? (definition.steps ?? []).filter((step) => step.tool_id === 'curl').map((step) => step.id)
+      : [],
+  );
   const execution = [
     ...(definition.strategy === 'reviewed' ? [builtinStage('plan', 'Plan', progress)] : []),
     ...(reviewed
@@ -93,6 +104,7 @@ export const pipelineStages = ({ definition, progress }: DeploymentPipeline): St
           builtinStage('approval', 'Approval', progress),
         ]
       : []),
+    ...before.filter((stage) => savedCurl.has(stage.id)),
     builtinStage(
       'apply',
       definition.strategy === 'destroy'
@@ -103,5 +115,9 @@ export const pipelineStages = ({ definition, progress }: DeploymentPipeline): St
       progress,
     ),
   ];
-  return [...before, ...execution, ...taskStages(definition, progress, 'post_apply')];
+  return [
+    ...before.filter((stage) => !savedCurl.has(stage.id)),
+    ...execution,
+    ...taskStages(definition, progress, 'post_apply'),
+  ];
 };

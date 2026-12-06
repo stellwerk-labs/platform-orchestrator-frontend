@@ -2,6 +2,8 @@ import { Form, Select, Switch } from 'antd';
 
 import type { PipelineRecipe } from '@src/models/pipelines';
 
+import { approvalMode, isApprovalTool, selectApproval } from './pipelineApproval';
+
 export const PipelineFlowEditor = ({
   recipe,
   onChange,
@@ -27,7 +29,7 @@ export const PipelineFlowEditor = ({
                   approval: undefined,
                   steps: recipe.steps.filter((step) => step.phase !== 'plan_check'),
                 }
-              : { approval: { mode: 'local' } }),
+              : {}),
           })
         }
       />
@@ -41,7 +43,11 @@ export const PipelineFlowEditor = ({
             onChange={(enabled) =>
               onChange({
                 cost: enabled ? { enabled: true } : undefined,
-                ...(!enabled ? { approval: { mode: 'local' } } : {}),
+                ...(!enabled && recipe.steps.some((step) => step.tool_id === 'cost-increase')
+                  ? selectApproval(recipe, 'local')
+                  : !enabled && recipe.approval?.mode === 'cost_non_increasing'
+                    ? { approval: undefined }
+                    : {}),
               })
             }
           />
@@ -49,8 +55,14 @@ export const PipelineFlowEditor = ({
         <Form.Item label={'Approval'} htmlFor={'pipeline-approval'}>
           <Select
             id={'pipeline-approval'}
-            value={recipe.approval?.mode ?? 'local'}
-            onChange={(mode: 'local' | 'cost_non_increasing') => onChange({ approval: { mode } })}
+            value={approvalMode(recipe)}
+            disabled={
+              recipe.steps.length >= 16 &&
+              !recipe.steps.some((step) => isApprovalTool(step.tool_id))
+            }
+            onChange={(mode: 'local' | 'cost_non_increasing') =>
+              onChange(selectApproval(recipe, mode))
+            }
             options={[
               { value: 'local', label: 'Always request human approval' },
               {

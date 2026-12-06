@@ -39,6 +39,7 @@ export const StepOutcome = (props: Props) => {
   const { stage } = props;
   if (stage.phase === 'pre_plan' && stage.status === 'Held' && stage.code === 'state_empty')
     return <StateGuardOutcome rollout={props.rollout} actorLabel={props.actorLabel} />;
+  if (stage.phase !== 'deployment') return <TaskOutcome {...props} />;
   const pendingBuiltin =
     (stage.id === 'plan' || stage.id === 'apply') &&
     !['Completed', 'Outcome unknown'].includes(stage.status);

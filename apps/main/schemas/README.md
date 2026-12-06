@@ -79,16 +79,16 @@ Deployment and pipeline browser contracts use these immutable public sources:
   and schemas remain curated; Runner result callbacks are not refreshed by this
   browser-source update. The existing browser-specific log-recipient description
   retains its explicit explanation of `managed_logs`.
-- Pipeline authoring: [`openapi/pipelines.yaml` at the same public Control Plane revision](https://raw.githubusercontent.com/stellwerk-labs/platform-orchestrator-cp/6b133551f03fe48130b8bf9974f77b19c614271c/openapi/pipelines.yaml),
-  Git blob `a1feed1bfd33786b129654954acd3c41a3bd6b9e`,
-  SHA-256 `629867b8e7b1f20080ef6de9ecb003755846b4add3bf4c00d5f98569ea76299f`.
-  `pipelines.yml` is the exact complete file at this revision. Its bytes already
-  matched before this provenance update.
+The curated Control Plane and Data Plane sources above were fetched anonymously
+and checked against their recorded public Git blobs and SHA-256 values.
 
-These sources were fetched anonymously from the immutable public URLs and checked
-against the Git blobs and SHA-256 values above. This proves source availability,
-not a released image or matching installed server version. Historical sources for
-unrelated curated entries above remain applicable.
+Pipeline authoring uses the exact `openapi/pipelines.yaml` from signed Core
+application commit `3bffb006cc55b3a273a657825422ca8ceabe803b`. The Git blob is
+`55379ab8e855af9bed799d650f2822f26fd456e0` and the SHA-256 is
+`28dc73686360a4a54596defd9f8fc84f69e40d374ee6bd58232d60a382eef017`. Regenerate the
+pipeline client with `pnpm run orval --project pipelines --clean` and apply the
+repository formatter to this project's outputs. The signed schema comparison
+qualifies these bytes locally. Public readback is a release step.
 
 `runner-source.json` records the exact selected Runner schemas and semantic hash.
 All 42 are unchanged by this source refresh, so `changed_schemas` is empty. Its

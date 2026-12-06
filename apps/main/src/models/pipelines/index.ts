@@ -29,6 +29,8 @@ export * from './pipelineRecipeApprovalMode.ts';
 export * from './pipelineRecipeCost.ts';
 export * from './pipelineRecipeStep.ts';
 export * from './pipelineRecipeStepParameters.ts';
+export * from './pipelineRecipeStepParametersMethod.ts';
+export * from './pipelineRecipeStepParametersQuery.ts';
 export * from './pipelineRecipeStepPhase.ts';
 export * from './pipelineRecipeStepToolId.ts';
 export * from './pipelineRecipeStrategy.ts';

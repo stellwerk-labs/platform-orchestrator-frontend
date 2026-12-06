@@ -93,3 +93,8 @@ A release-control correction after a reserved candidate gets a forward candidate
 - Paginate the bounded job Runner Deployment result locally. Repeat each organization so page boundaries never hide it, retain the Data Plane truncation warning and show unrecognized reasons verbatim.
 - Keep each abbreviated installation UUID next to its copy control. Set the destructive Button colors in the light theme, including hover and active, at component scope.
 - Use the visible maintenance action text as its accessible name throughout the save. Announce pending state with `aria-busy` so the decorative loading icon cannot rename the action.
+
+
+## 2026-12-06: Pipeline RC
+
+- Use the existing Designer and Approval control, with phase-specific curl fields and Code for query mappings. Keep the existing approval stage, show curl warnings in amber, and match the canonical signed pipeline schema.

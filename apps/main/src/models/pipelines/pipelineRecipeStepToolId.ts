@@ -13,4 +13,8 @@ export const PipelineRecipeStepToolId = {
   'resource-policy': 'resource-policy',
   'bootstrap-database': 'bootstrap-database',
   'bootstrap-lost-ack': 'bootstrap-lost-ack',
+  'state-guard': 'state-guard',
+  'manual-approval': 'manual-approval',
+  'cost-increase': 'cost-increase',
+  curl: 'curl',
 } as const;
