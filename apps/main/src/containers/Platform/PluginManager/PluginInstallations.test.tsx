@@ -33,17 +33,18 @@ describe('PluginInstallations', () => {
   it('lists the installation with package, state, mode, enabled organizations and licence', async () => {
     operatorCanRead(true);
     servePackages(pluginPackage());
+    const installationGrant = grant({ organization_limit: 10 });
     serveInstallations(
       installation({
         organization_mode: 'all',
         organizations: [
-          enablement({ org_id: 'acme' }),
-          enablement({ org_id: 'beta' }),
+          enablement({ entitlement_grant: grant({ scope: 'organization' }) }),
+          enablement({ org_id: 'beta', entitlement_grant: installationGrant }),
           enablement({ org_id: 'gamma', state: 'disabled' }),
         ],
         entitlement: {
           enabled_organizations: 2,
-          installation_grant: grant({ organization_limit: 10 }),
+          installation_grant: installationGrant,
         },
       }),
     );
@@ -56,8 +57,10 @@ describe('PluginInstallations', () => {
     expect(within(row).getByText('active')).toBeInTheDocument();
     expect(within(row).getByText('all')).toBeInTheDocument();
     expect(within(row).getByText('2')).toBeInTheDocument();
-    expect(within(row).getByText('valid')).toBeInTheDocument();
-    expect(within(row).getByText('2 of 10 organizations')).toBeInTheDocument();
+    expect(within(row).getByText('2/2 orgs licensed')).toHaveClass('ant-tag-green');
+    expect(
+      within(row).getByText('Installation grant (valid) · 2 of 10 organizations'),
+    ).toBeInTheDocument();
     expect(within(row).getByText('None')).toBeInTheDocument();
     expect(within(row).getByRole('link', { name: 'com.example.rollouts' })).toHaveAttribute(
       'href',
@@ -196,13 +199,19 @@ describe('PluginInstallations', () => {
     expect(within(row).getByText('4')).toBeInTheDocument();
   });
 
-  it('summarises the licence of an installation without an installation grant and of one without a licence', async () => {
+  it('distinguishes missing and expired required licences from a free plugin', async () => {
     operatorCanRead(true);
     servePackages(pluginPackage());
     serveInstallations(
       installation({
-        entitlement: { enabled_organizations: 1 },
-        organizations: [enablement()],
+        entitlement: { enabled_organizations: 2 },
+        organizations: [
+          enablement(),
+          enablement({
+            org_id: 'beta',
+            entitlement_grant: grant({ scope: 'organization', state: 'expired' }),
+          }),
+        ],
       }),
       installation({
         installation_id: '9c1e6b0a-0000-4000-8000-000000000002',
@@ -212,28 +221,107 @@ describe('PluginInstallations', () => {
 
     renderPluginManager('/platform/plugins');
 
-    const licensed = await rowOf('com.example.rollouts');
-    expect(within(licensed).getByText('No installation grant')).toBeInTheDocument();
-    expect(within(licensed).getByText('1 enabled')).toBeInTheDocument();
+    const required = await rowOf('com.example.rollouts');
+    expect(within(required).getByText('0/2 orgs licensed')).toHaveClass('ant-tag-red');
     const free = await rowOf('com.example.free');
     expect(within(free).getByText('No licence required')).toBeInTheDocument();
   });
 
-  it('shows a grant in grace and a grant without an organization limit', async () => {
+  it('shows full coverage from organization grants without an installation grant', async () => {
     operatorCanRead(true);
     servePackages(pluginPackage());
+    const organizationGrant = grant({ scope: 'organization' });
     serveInstallations(
       installation({
-        entitlement: { enabled_organizations: 4, installation_grant: grant({ state: 'grace' }) },
+        entitlement: { enabled_organizations: 2 },
+        organizations: [
+          enablement({ entitlement_grant: organizationGrant }),
+          enablement({ org_id: 'beta', entitlement_grant: organizationGrant }),
+          enablement({
+            org_id: 'gamma',
+            state: 'disabled',
+            entitlement_grant: grant({ scope: 'organization', state: 'expired' }),
+          }),
+        ],
       }),
     );
 
     renderPluginManager('/platform/plugins');
 
     const row = await rowOf('com.example.rollouts');
-    expect(within(row).getByText('grace')).toBeInTheDocument();
-    expect(within(row).getByText('No organization limit')).toBeInTheDocument();
+    expect(within(row).getByText('2/2 orgs licensed')).toHaveClass('ant-tag-green');
   });
+
+  it('includes grace in coverage and keeps the unlimited installation grant visible', async () => {
+    operatorCanRead(true);
+    servePackages(pluginPackage());
+    const installationGrant = grant({ state: 'grace' });
+    serveInstallations(
+      installation({
+        entitlement: { enabled_organizations: 2, installation_grant: installationGrant },
+        organizations: [
+          enablement({ entitlement_grant: grant({ scope: 'organization' }) }),
+          enablement({ org_id: 'beta', entitlement_grant: installationGrant }),
+        ],
+      }),
+    );
+
+    renderPluginManager('/platform/plugins');
+
+    const row = await rowOf('com.example.rollouts');
+    expect(within(row).getByText('2/2 orgs licensed · 1 in grace')).toHaveClass('ant-tag-gold');
+    expect(
+      within(row).getByText('Installation grant (grace) · No organization limit'),
+    ).toBeInTheDocument();
+  });
+
+  it('flags partial organization coverage even with a valid installation grant', async () => {
+    operatorCanRead(true);
+    servePackages(pluginPackage());
+    const installationGrant = grant();
+    serveInstallations(
+      installation({
+        entitlement: { enabled_organizations: 4, installation_grant: installationGrant },
+        organizations: [
+          enablement({ entitlement_grant: installationGrant }),
+          enablement({
+            org_id: 'beta',
+            entitlement_grant: grant({ scope: 'organization', state: 'grace' }),
+          }),
+          enablement({
+            org_id: 'gamma',
+            entitlement_grant: grant({ scope: 'organization', state: 'not_yet_valid' }),
+          }),
+          enablement({
+            org_id: 'delta',
+            entitlement_grant: grant({ scope: 'organization', state: 'untrusted' }),
+          }),
+        ],
+      }),
+    );
+
+    renderPluginManager('/platform/plugins');
+
+    const row = await rowOf('com.example.rollouts');
+    expect(within(row).getByText('2/4 orgs licensed · 1 in grace')).toHaveClass('ant-tag-red');
+  });
+
+  it.each([
+    [0, 'No enabled orgs'],
+    [2, 'Org licence coverage unavailable'],
+  ])(
+    'does not claim full coverage with no organization rows and %i reported enabled',
+    async (enabledCount, summary) => {
+      operatorCanRead(true);
+      servePackages(pluginPackage());
+      serveInstallations(installation({ entitlement: { enabled_organizations: enabledCount } }));
+
+      renderPluginManager('/platform/plugins');
+
+      const row = await rowOf('com.example.rollouts');
+      expect(within(row).getByText(summary)).toBeInTheDocument();
+    },
+  );
 
   it('names a pending upgrade and sorts installations by plugin ID', async () => {
     operatorCanRead(true);

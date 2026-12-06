@@ -9,15 +9,11 @@ import {
   useListPluginInstallations,
   useListPluginPackages,
 } from '@src/hooks/react-query/v2/controlplane/plugin-manager/plugin-manager';
-import type {
-  PluginInstallation,
-  PluginInstallationEntitlement,
-} from '@src/models/v2/controlplane';
+import type { PluginInstallation } from '@src/models/v2/controlplane';
 import { generatePluginInstallationUrl } from '@src/utilities/navigation';
 
 import {
   enabledOrganizations,
-  grantStateColors,
   packageVersion,
   registrationProblems,
   shortDigest,
@@ -27,35 +23,43 @@ import { PluginManagerError } from './PluginManagerError';
 
 const isPurged = ({ state }: PluginInstallation) => state === 'purged';
 
-export const LicenceSummary = ({
-  entitlement,
-}: {
-  entitlement?: PluginInstallationEntitlement;
-}) => {
+const LicenceSummary = ({ installation }: { installation: PluginInstallation }) => {
+  const { entitlement } = installation;
   if (!entitlement) {
     return <Typography.Text type={'secondary'}>No licence required</Typography.Text>;
   }
 
-  const grant = entitlement.installation_grant;
-  if (!grant) {
-    return (
-      <Flex gap={'small'} align={'center'}>
-        <Tag color={'default'}>No installation grant</Tag>
-        <Typography.Text type={'secondary'}>
-          {entitlement.enabled_organizations} enabled
-        </Typography.Text>
-      </Flex>
-    );
-  }
+  const { installation_grant: grant, enabled_organizations: enabledCount } = entitlement;
+  const enabled = enabledOrganizations(installation);
+  const valid = enabled.filter(
+    ({ entitlement_grant }) => entitlement_grant?.state === 'valid',
+  ).length;
+  const inGrace = enabled.filter(
+    ({ entitlement_grant }) => entitlement_grant?.state === 'grace',
+  ).length;
+  const licensed = valid + inGrace;
+  const color = licensed !== enabledCount ? 'red' : inGrace > 0 ? 'gold' : 'green';
 
   return (
-    <Flex gap={'small'} align={'center'}>
-      <Tag color={grantStateColors[grant.state]}>{grant.state}</Tag>
-      <Typography.Text>
-        {grant.organization_limit
-          ? `${entitlement.enabled_organizations} of ${grant.organization_limit} organizations`
-          : 'No organization limit'}
-      </Typography.Text>
+    <Flex vertical gap={4} align={'start'}>
+      {enabled.length !== enabledCount ? (
+        <Typography.Text type={'secondary'}>Org licence coverage unavailable</Typography.Text>
+      ) : enabledCount === 0 ? (
+        <Typography.Text type={'secondary'}>No enabled orgs</Typography.Text>
+      ) : (
+        <Tag color={color}>
+          {licensed}/{enabledCount} orgs licensed
+          {inGrace > 0 && ` · ${inGrace} in grace`}
+        </Tag>
+      )}
+      {grant && (
+        <Typography.Text type={'secondary'}>
+          Installation grant ({grant.state}) ·{' '}
+          {grant.organization_limit === undefined
+            ? 'No organization limit'
+            : `${enabledCount} of ${grant.organization_limit} organizations`}
+        </Typography.Text>
+      )}
     </Flex>
   );
 };
@@ -154,11 +158,7 @@ export const PluginInstallations = () => {
       title: 'Licence',
       key: 'licence',
       render: (_, installation) =>
-        isPurged(installation) ? (
-          <Dash />
-        ) : (
-          <LicenceSummary entitlement={installation.entitlement} />
-        ),
+        isPurged(installation) ? <Dash /> : <LicenceSummary installation={installation} />,
     },
     {
       title: 'Capability registration problems',
