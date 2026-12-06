@@ -95,6 +95,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.candidate_sha || github.ref }}
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Test publication contracts
         run: |
@@ -165,8 +167,18 @@ jobs:
         run: pnpm run detect-duplicates
 
       - name: Commit lint
-        if: github.actor != 'dependabot[bot]' && github.ref != 'refs/heads/main'
-        uses: wagoid/commitlint-github-action@6cf16efdf4da5277c791d335142c03a0bdf1766e # v6.2.1
+        if: github.event_name == 'pull_request' && github.actor != 'dependabot[bot]'
+        env:
+          COMMIT_BASE: ${{ github.event.pull_request.base.sha }}
+          COMMIT_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          docker run --rm --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges --user "$(id -u):$(id -g)" \
+            --mount "type=bind,source=$PWD/.git,target=/checkout,readonly" \
+            --mount "type=bind,source=$PWD/commitlint.config.mjs,target=/config/commitlint.config.mjs,readonly" \
+            --workdir /checkout \
+            docker.io/commitlint/commitlint:21.3.0@sha256:62fd292ea9765218ae76b2db37d61d58b97ed11f1e15bc75d5419376e051ac5a \
+            --config /config/commitlint.config.mjs --from "$COMMIT_BASE" --to "$COMMIT_HEAD"
 
   tests:
     name: 🧪 Test
