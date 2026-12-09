@@ -18,6 +18,8 @@ try {
   const key = page.getByLabel('Infracost API key');
   const remove = page.getByRole('checkbox', { name: 'Remove saved API key' });
   const save = page.getByRole('button', { name: 'Save cost settings' });
+  const openCostEstimates = () =>
+    page.getByRole('tab', { name: 'Cost estimates', exact: true }).click();
   const read = async () => {
     const response = await context.request.get(endpoint);
     assert.equal(response.status(), 200);
@@ -49,6 +51,7 @@ try {
   await page.goto(`${url}/fixture/session?role=none`);
   assert.equal((await context.request.get(endpoint)).status(), 403);
   await page.goto(`${url}/fixture/session?role=reader`);
+  await openCostEstimates();
   await expect(estimates).toBeDisabled();
   await expect(key).toBeDisabled();
   await expect(save).toBeDisabled();
@@ -56,6 +59,7 @@ try {
   process.stdout.write('PASS cost settings actual IAM read/write separation\n');
 
   await page.goto(`${url}/fixture/session?role=writer`);
+  await openCostEstimates();
   let policy = await read();
   assert.equal(policy.enabled, false);
   assert.equal(policy.api_key_configured, false);
@@ -66,6 +70,7 @@ try {
   await submit({ enabled: true, api_key: fixtureKey }, policy.revision);
   await expect(key).toHaveValue('');
   await page.reload();
+  await openCostEstimates();
   await expect(estimates).toBeChecked();
   await expect(key).toHaveValue('');
   policy = await read();
@@ -75,6 +80,7 @@ try {
   await estimates.click();
   await submit({ enabled: false }, policy.revision);
   await page.reload();
+  await openCostEstimates();
   policy = await read();
   assert.equal(policy.enabled, false);
   assert.equal(policy.api_key_configured, true);
@@ -91,6 +97,7 @@ try {
   await estimates.click();
   await submit({ enabled: false, api_key: '' }, policy.revision);
   await page.reload();
+  await openCostEstimates();
   policy = await read();
   assert.equal(policy.api_key_configured, false);
   await expect(remove).toHaveCount(0);

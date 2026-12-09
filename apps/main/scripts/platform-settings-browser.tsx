@@ -6,6 +6,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { Administration } from '../src/containers/Platform/Administration';
 import { pluginManagerRoute } from '../src/containers/Platform/PluginManager/pluginManagerRoute';
 import { platformSettingsRoute } from '../src/containers/Platform/Settings/PlatformSettings';
+import { lightHighContrastTheme } from '../src/styles/themes';
 
 createRoot(document.getElementById('root')!).render(
   <QueryClientProvider
@@ -14,7 +15,7 @@ createRoot(document.getElementById('root')!).render(
         defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
       })
     }>
-    <ConfigProvider>
+    <ConfigProvider theme={lightHighContrastTheme}>
       <App>
         <RouterProvider
           router={createMemoryRouter(

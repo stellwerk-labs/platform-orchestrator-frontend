@@ -111,7 +111,6 @@ jobs:
           CI: true
 
   native-pipeline-browser:
-    if: github.event_name == 'workflow_dispatch'
     name: Native pipeline browser (${{ matrix.suite }})
     runs-on: ubuntu-latest
     timeout-minutes: 5

@@ -1,5 +1,20 @@
 # Stellwerk Platform Orchestrator Frontend
 
+## Deployment pipeline availability
+
+Deployment pipelines are available with Console [v1.8.0](docs/releases/v1.8.0.md)
+and the matching platform components. Native agents need a compatible
+execution catalogue and registered capabilities. Activate native execution
+explicitly after upgrading the components.
+
+The built-in Default applies directly. On a native agent that announces
+`state.guard.v1`, `default@2` can hold an unexpectedly empty state for an
+authorized decision. Other native agents use `default@1`. Job Runners keep
+their existing deployment path. A Plan is an explicit action or part of the
+selected pipeline. Publishing
+a pipeline leaves existing policy in place until an authorized operator
+selects the version or updates deployment policy.
+
 ## Setup
 
 ### Prerequisites 📖

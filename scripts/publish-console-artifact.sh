@@ -18,7 +18,6 @@ bash "$root/scripts/check-console-artifact.sh" "$layout" "$inspection"
 cmp "$output/inspection.json" "$inspection/report.json"
 python3 "$root/scripts/console-release.py" image "$layout" "$inspection/report.json"
 digest="$(jq -er '.image.digest' "$output/release.json")"
-reference="$(python3 "$root/scripts/release_content.py" oci-reference "$layout" "$digest")"
 environment=public-release
 if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then environment=public-release-candidate; fi
 gh api "repos/$GITHUB_REPOSITORY/environments/$environment" > "$RUNNER_TEMP/console-environment.json"
@@ -53,12 +52,8 @@ cosign_release() {
 release_args=(--verify-tag --draft --latest=false --title "$RELEASE_VERSION" --notes-file "$output/release-notes.md")
 if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then release_args+=(--prerelease); fi
 gh release create "$RELEASE_VERSION" "${release_args[@]}" --repo "$GITHUB_REPOSITORY" >/dev/null
-# A verified local tag descriptor preserves OCI media types; digest-only copy
-# can change the descriptor and therefore cannot be used for this boundary.
-printf 'Copying verified OCI graph to reserved Console tag.\n'
-timeout -k 5s 120s oras cp --no-tty --from-oci-layout "$layout:$reference" "$image:$RELEASE_VERSION" >/dev/null
-printf 'OCI copy accepted; checking read-only registry visibility of the exact graph.\n'
-timeout -k 5s 120s python3 "$root/scripts/registry_visibility.py" "$layout" "$image:$RELEASE_VERSION" "$digest"
+printf 'Publishing the verified original Console OCI graph.\n'
+timeout -k 5s 240s python3 "$root/scripts/publish_console_image.py" "$layout" "$inspection/report.json" "$digest"
 while IFS= read -r subject; do
   cosign_release sign --yes --oidc-provider github-actions "$image@$subject" >/dev/null
   cosign_release verify "${verification[@]}" "$image@$subject" >/dev/null
