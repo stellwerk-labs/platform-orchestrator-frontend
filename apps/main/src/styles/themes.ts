@@ -49,6 +49,11 @@ export const lightHighContrastTheme: ThemeConfig = {
     colorBgElevated: lightColors.container,
   },
   components: {
+    Button: {
+      colorError: '#B52234',
+      colorErrorHover: '#C12A3B',
+      colorErrorActive: '#961A2A',
+    },
     Menu: {
       itemSelectedBg: lightColors.navigationMenuBackground,
       itemActiveBg: lightColors.navigationMenuBackground,

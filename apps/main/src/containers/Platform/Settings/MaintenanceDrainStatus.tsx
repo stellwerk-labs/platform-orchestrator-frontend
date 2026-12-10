@@ -1,33 +1,37 @@
-import { useQuery } from '@tanstack/react-query';
+import type { UseQueryResult } from '@tanstack/react-query';
 import { Alert, Descriptions, List, Space, Typography } from 'antd';
 
-import { getMaintenanceStatus, maintenanceStatusPath } from './settingsApi';
+import type { MaintenanceLevel, MaintenanceStatus } from './settingsApi';
 
 const stateText = {
   running: 'The installation accepts work.',
   resuming: 'Resuming, waiting for all plugins to confirm.',
   draining: 'Draining, maintenance cannot start yet.',
   ready: 'Ready for maintenance. Accepted work has finished and plugins are paused.',
-  unknown: 'Not ready. The pause state could not be verified.',
+  unknown: 'Not ready. The maintenance state could not be verified.',
 };
+const pluginStateText = { off: 'running', drain: 'draining', pause: 'paused' };
 
 export const MaintenanceDrainStatus = ({
   revision,
   enabled,
+  maintenance,
+  query,
 }: {
   revision: number;
   enabled: boolean;
+  maintenance: MaintenanceLevel;
+  query: UseQueryResult<MaintenanceStatus>;
 }) => {
-  const query = useQuery({
-    queryKey: [maintenanceStatusPath],
-    queryFn: getMaintenanceStatus,
-    refetchInterval: 5_000,
-  });
   if (query.isPending) return <Typography.Text>Checking remaining work…</Typography.Text>;
   if (query.isError)
     return <Alert type={'error'} message={'Not ready. Remaining work could not be verified.'} />;
   const value = query.data;
-  if (value.revision !== revision || value.enabled !== enabled)
+  if (
+    value.revision !== revision ||
+    value.enabled !== enabled ||
+    (value.maintenance ?? (value.enabled ? 'pause' : 'off')) !== maintenance
+  )
     return (
       <Alert
         type={'warning'}
@@ -50,7 +54,11 @@ export const MaintenanceDrainStatus = ({
     <Space direction={'vertical'} style={{ width: '100%' }}>
       <Alert
         type={value.state === 'ready' ? 'success' : value.state === 'running' ? 'info' : 'warning'}
-        message={stateText[value.state]}
+        message={
+          value.state === 'ready' && maintenance === 'drain'
+            ? 'Ready for maintenance. Accepted work has finished and no Rollout remains open.'
+            : stateText[value.state]
+        }
         description={value.diagnostic}
       />
       <Descriptions
@@ -65,8 +73,17 @@ export const MaintenanceDrainStatus = ({
           <List.Item>
             <Typography.Text>
               {plugin.plugin_id}:{' '}
-              {plugin.diagnostic ||
-                `${plugin.enabled ? 'paused' : 'running'}, ${plugin.unresolved} unresolved effects, ${plugin.parked} parked workflows or schedules`}
+              {plugin.diagnostic ? (
+                `state unknown, ${plugin.diagnostic}`
+              ) : (
+                <>
+                  {pluginStateText[plugin.maintenance ?? (plugin.enabled ? 'pause' : 'off')]},{' '}
+                  {plugin.unresolved} unresolved effects, {plugin.parked} parked workflows or
+                  schedules
+                  {plugin.open_operations !== undefined &&
+                    `, ${plugin.open_operations} open operations`}
+                </>
+              )}
             </Typography.Text>
           </List.Item>
         )}

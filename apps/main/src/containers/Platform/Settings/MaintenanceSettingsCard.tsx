@@ -1,79 +1,125 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Alert, App, Button, Card, Space, Typography } from 'antd';
 
 import { MaintenanceDrainStatus } from './MaintenanceDrainStatus';
-import {
-  getMaintenance,
-  maintenancePath,
-  maintenanceStatusPath,
-  putMaintenance,
-  settingsErrorMessage,
-} from './settingsApi';
+import { getMaintenanceStatus, type MaintenanceLevel, maintenanceStatusPath } from './settingsApi';
 import { SettingsError } from './SettingsError';
+import { useDeploymentSettings } from './useDeploymentSettings';
+
+const levels = {
+  off: {
+    status: 'Maintenance mode is off. The installation accepts new deployments.',
+    description: 'Rollouts can start and progress. Drift scheduling is active.',
+    action: 'Resume deployments',
+    title: 'Accept new deployments again?',
+    confirmation: 'New deployment requests, Rollouts and Drift checks will be accepted again.',
+    success: 'Maintenance mode disabled.',
+  },
+  drain: {
+    status: 'Maintenance mode is draining. New work is refused; open Rollouts can finish.',
+    description:
+      'Accepted deployments and queued requests continue. You can continue or end an open Rollout. Drift scheduling stays paused. Wait for readiness before upgrading.',
+    action: 'Drain accepted work',
+    title: 'Drain accepted work?',
+    confirmation:
+      'New work receives HTTP 503. Accepted deployments, queued requests and open Rollouts can finish. Rollouts waiting for approval or a manual action need your attention before the installation is ready.',
+    success: 'Maintenance mode is draining accepted work.',
+  },
+  pause: {
+    status: 'Maintenance mode is paused. New work and Rollout progression are refused.',
+    description:
+      'Accepted deployments and queued requests continue. Drift scheduling, Rollout progression and Rollout commands, including cancellation, pause. Pipeline controls and Runner results remain available.',
+    action: 'Pause progression',
+    title: 'Pause progression?',
+    confirmation:
+      'New work receives HTTP 503. Accepted deployments and queued requests continue, but Rollout progression and commands pause. Unsent plugin dispatches are withdrawn, and open Rollouts remain open. This does not stop or upgrade the services.',
+    success: 'Maintenance mode paused.',
+  },
+};
 
 export const MaintenanceSettingsCard = ({ canWrite }: { canWrite: boolean }) => {
-  const client = useQueryClient();
-  const { modal, message } = App.useApp();
-  const query = useQuery({
-    queryKey: [maintenancePath],
-    queryFn: getMaintenance,
-    refetchInterval: 10_000,
-  });
-  const save = useMutation({
-    mutationFn: putMaintenance,
-    onError: (error) => void message.error(settingsErrorMessage(error)),
-    onSuccess: (value) => {
-      client.setQueryData([maintenancePath], value);
-      void client.invalidateQueries({ queryKey: [maintenanceStatusPath] });
-      void message.success(
-        value.enabled ? 'Maintenance mode enabled.' : 'Maintenance mode disabled.',
-      );
-    },
+  const { modal } = App.useApp();
+  const { query, save } = useDeploymentSettings(
+    (saved) => levels[saved.maintenance ?? (saved.enabled ? 'pause' : 'off')].success,
+  );
+  const status = useQuery({
+    queryKey: [maintenanceStatusPath],
+    queryFn: getMaintenanceStatus,
+    refetchInterval: 5_000,
   });
   if (query.isPending) return <Card title={'Maintenance mode'} loading />;
   if (query.isError)
     return <SettingsError error={query.error} retry={() => void query.refetch()} />;
-  const confirm = (enabled: boolean) => {
+
+  const maintenance = query.data.maintenance ?? (query.data.enabled ? 'pause' : 'off');
+  const supportsDrain =
+    query.data.maintenance !== undefined &&
+    !status.isError &&
+    status.data?.revision === query.data.revision &&
+    status.data.enabled === query.data.enabled &&
+    status.data.maintenance === maintenance &&
+    status.data.drain_supported === true;
+  const targets = (['off', 'drain', 'pause'] as const).filter(
+    (target) => target !== maintenance && (target !== 'drain' || supportsDrain),
+  );
+  const confirm = (target: MaintenanceLevel) => {
     const revision = query.data.revision;
+    const level = levels[target];
     modal.confirm({
-      title: enabled ? 'Enable maintenance mode?' : 'Accept new deployments again?',
-      content: enabled
-        ? 'Already accepted deployments and queued requests will continue. New work receives HTTP 503 and can retry later. This does not stop the services or upgrade them.'
-        : 'New deployment requests will be accepted again.',
-      okText: enabled ? 'Enable maintenance' : 'Resume deployments',
+      title: level.title,
+      content: level.confirmation,
+      okText: level.action,
+      okButtonProps: { danger: target !== 'off' },
       onOk: () =>
-        save.mutateAsync({ enabled, revision }).then(
-          () => undefined,
-          () => undefined,
-        ),
+        save
+          .mutateAsync({
+            change:
+              query.data.maintenance === undefined
+                ? { enabled: target !== 'off' }
+                : { maintenance: target },
+            revision,
+          })
+          .then(
+            () => undefined,
+            () => undefined,
+          ),
     });
   };
   return (
     <Card title={'Maintenance mode'}>
       <Space direction={'vertical'} size={'middle'}>
         <Alert
-          type={query.data.enabled ? 'warning' : 'success'}
-          message={
-            query.data.enabled
-              ? 'Maintenance mode is enabled. New deployments are refused.'
-              : 'The installation accepts new deployments.'
-          }
+          type={maintenance === 'off' ? 'success' : 'warning'}
+          message={levels[maintenance].status}
         />
-        <Typography.Paragraph>
-          Accepted deployments and queued requests continue. Drift scheduling and Rollout
-          progression pause until maintenance ends. Reading, cancellation and Runner results remain
-          available.
-        </Typography.Paragraph>
-        <MaintenanceDrainStatus revision={query.data.revision} enabled={query.data.enabled} />
-        <Button
-          color={query.data.enabled ? 'danger' : 'green'}
-          variant={'solid'}
-          aria-pressed={query.data.enabled}
-          disabled={!canWrite || save.isPending}
-          loading={save.isPending}
-          onClick={() => confirm(!query.data.enabled)}>
-          {query.data.enabled ? 'Maintenance mode ON' : 'Maintenance mode OFF'}
-        </Button>
+        <Typography.Paragraph>{levels[maintenance].description}</Typography.Paragraph>
+        <MaintenanceDrainStatus
+          revision={query.data.revision}
+          enabled={query.data.enabled}
+          maintenance={maintenance}
+          query={status}
+        />
+        <Space wrap>
+          {targets.map((target) => (
+            <Button
+              key={target}
+              type={target === 'off' ? 'primary' : 'default'}
+              danger={target !== 'off'}
+              aria-label={levels[target].action}
+              aria-busy={save.isPending}
+              disabled={!canWrite || save.isPending}
+              loading={save.isPending}
+              onClick={() => confirm(target)}>
+              {levels[target].action}
+            </Button>
+          ))}
+        </Space>
+        {maintenance !== 'drain' && !supportsDrain && (
+          <Typography.Text type={'secondary'}>
+            Draining is unavailable until the services and plugins confirm support at the current
+            maintenance revision.
+          </Typography.Text>
+        )}
       </Space>
       {save.isError && (
         <SettingsError

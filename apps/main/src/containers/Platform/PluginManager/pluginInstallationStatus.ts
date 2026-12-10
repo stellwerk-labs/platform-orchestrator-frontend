@@ -52,6 +52,8 @@ export const packageVersion = (packages: PluginPackage[] | undefined, digest: st
 
 export const shortDigest = (digest: string) => digest.slice(0, 12);
 
+export const shortInstallationId = (installationId: string) => installationId.slice(0, 8);
+
 /**
  * The audit trail has no filter and no tail read: it is read in commit order from the
  * start, so the recent events of one installation come from walking it to the end.
