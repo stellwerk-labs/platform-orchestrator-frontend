@@ -36,7 +36,7 @@ def layer(entries, pax_metadata=None, trailing_bytes=b""):
         for name, data in entries.items():
             entry = tarfile.TarInfo(name)
             entry.pax_headers = pax_metadata or {}
-            entry.mode = 0o755 if name.startswith("app/docker/") else 0o644
+            entry.mode = 0o755 if name == "app/console-server" else 0o644
             if isinstance(data, tuple):
                 entry.type, entry.linkname = data
             else:
@@ -69,15 +69,7 @@ def license_bundle():
     files["manifest.sha256"] = "".join(hashlib.sha256(data).hexdigest() + "  " + name + "\n"
                                       for name, data in sorted(files.items())).encode()
     result = {prefix + name: data for prefix in ("licenses/", "app/build/licenses/") for name, data in files.items()}
-    runtime = b"fixture runtime license"
-    result["licenses/runtime-apks/fixture/COPYING"] = runtime
-    result["licenses/runtime-apks/manifest.json"] = encoded({
-        "packages": [{"name": "fixture", "version": "1", "origin": "fixture"}],
-        "sources": [{"origin": "fixture", "notices": [
-            {"file": "fixture/COPYING", "sha256": hashlib.sha256(runtime).hexdigest()}]}],
-    })
-    result["licenses/base/nginx/COPYRIGHT"] = b"base nginx copyright"
-    result["lib/apk/db/installed"] = b"P:fixture\nV:1\n"
+    result["licenses/go/LICENSE"] = b"go license"
     return result
 
 
@@ -94,15 +86,13 @@ def layout(root, extra=None, whiteout=False, mutate=None, missing_provenance=Fal
     manifests = []
     for arch in ("amd64", "arm64"):
         entries = license_bundle()
-        entries.update({"app/build/index.html": b"application", "app/docker/entry-point.sh": b"#!/bin/sh",
-                        "app/docker/init-env.sh": b"#!/bin/sh", "lib/apk/db/installed": b"P:fixture\nV:1\n",
-                        "etc/nginx/conf.d/default.conf": b"server {}"})
+        entries.update({"app/build/index.html": b"application", "app/console-server": b"server"})
         if extra:
             entries.update(extra)
         raws = [layer(entries, pax_metadata, trailing_bytes)]
         if whiteout:
             raws.append(layer({"app/build/.wh.removed": b""}))
-        config = {"os": "linux", "architecture": arch, "config": {"User": "101", "Entrypoint": ["/docker-entrypoint.sh"], "Cmd": ["./docker/entry-point.sh"], "WorkingDir": "/app"},
+        config = {"os": "linux", "architecture": arch, "config": {"User": "101", "Entrypoint": ["/app/console-server"], "WorkingDir": "/app"},
                   "rootfs": {"type": "layers", "diff_ids": [content.digest(raw) for raw in raws]}}
         image = {"schemaVersion": 2, "config": store(encoded(config), "application/vnd.oci.image.config.v1+json"),
                  "layers": [store(compress(raw) if compress else gzip.compress(raw, mtime=0), "application/vnd.oci.image.layer.v1.tar+gzip") for raw in raws]}
@@ -188,18 +178,14 @@ class ContentTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             content.notices(files)
 
-    def test_runtime_notice_bytes_and_installed_version_are_bound(self):
-        for name, replacement in (("licenses/runtime-apks/fixture/COPYING", b"changed"),
-                                  ("lib/apk/db/installed", b"P:fixture\nV:2\n"),
-                                  ("licenses/base/nginx/COPYRIGHT", b"")):
-            files = license_bundle()
-            files[name] = replacement
+    def test_go_license_is_required(self):
+        for change in ({"licenses/go/LICENSE": b""}, {"licenses/go/other": b"unknown"}):
             with self.assertRaises(ValueError):
-                content.notices(files)
+                content.notices({**license_bundle(), **change})
 
     def test_startup_payload_link_fails(self):
         with self.assertRaises(ValueError):
-            self.export(extra={"app/docker/entry-point.sh": (tarfile.SYMTYPE, "/elsewhere")})
+            self.export(extra={"app/console-server": (tarfile.SYMTYPE, "/elsewhere")})
 
     def test_startup_config_fails(self):
         def change(arch, image, config, store):

@@ -2,7 +2,7 @@ import { BuildEnvironment } from './build-environment';
 
 // Only set window.env when running the Vite dev server (import.meta.env.DEV is a
 // build-time constant: true for `vite`, false for `vite build`). In Docker, window.env
-// is injected into index.html at container startup by entry-point.sh — do not overwrite it.
+// is injected into index.html by the web server (apps/main/server) — do not overwrite it.
 
 // For now we need !(window as any).env for playwright tests,
 // but we should make a better setup.

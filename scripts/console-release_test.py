@@ -40,42 +40,17 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(stages, [
             "FROM --platform=$BUILDPLATFORM node:22.24.0-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e AS base",
             "FROM base AS build",
-            "FROM nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce AS apk-inputs",
-            "FROM nginx:1.30.9-alpine-slim@sha256:2192246648c6f5e77d39051cc572201eca0eb006a4bad0347eeab4768415b682",
+            "FROM --platform=$BUILDPLATFORM golang:1.26.12-alpine3.24@sha256:f473c015711368d851c672cbbffac9492ca04923772cac4ca142e41a1c18f183 AS server",
+            "FROM scratch",
         ])
-        self.assertIn('ARG TARGETARCH\n', dockerfile)
-        self.assertIn('RUN sh /inputs/download-runtime-apks.sh "$TARGETARCH" /apks', dockerfile)
         self.assertEqual([line for line in dockerfile.splitlines()
-                          if line.startswith("COPY --from=build ")], [
+                          if line.startswith("COPY --from=")], [
+            "COPY --from=server /console-server /app/console-server",
             "COPY --from=build /app/apps/main/dist /app/build",
             "COPY --from=build /app/apps/main/dist/licenses /licenses",
-            "COPY --from=build /app/scripts/runtime-notices /licenses/runtime-apks",
+            "COPY --from=server /usr/local/go/LICENSE /licenses/go/LICENSE",
         ])
         self.assertIn("USER 101\n", dockerfile)
-
-    def test_runtime_apk_install_does_not_embed_wall_clock_logs(self):
-        dockerfile = (ROOT / "apps/main/Dockerfile").read_text()
-        final = dockerfile.rsplit("FROM nginx:", 1)[1]
-        self.assertIn("apk --no-logfile add --no-network --no-cache /apks/*.apk", final)
-        self.assertIn("RUN --network=none --mount=type=bind,from=apk-inputs,source=/apks,target=/apks,ro", final)
-        for forbidden in ("rm /var/log/apk.log", "rm -f /var/log/apk.log", "--allow-untrusted", "--no-scripts", ">/dev/null"):
-            self.assertNotIn(forbidden, final)
-
-    def test_runtime_pipeline_flag_preserves_explicit_opt_in(self):
-        docker = ROOT / "apps/main/docker"
-        target = self.root / "docker"
-        target.mkdir()
-        (target / "init-env-vars").write_bytes((docker / "init-env-vars").read_bytes())
-        for value in ("true", "false", None):
-            with self.subTest(value=value):
-                env = {"PATH": os.environ["PATH"]}
-                if value is not None:
-                    env["RUNNER_ROLLOUTS"] = value
-                subprocess.run(["bash", str(docker / "init-env.sh")], cwd=self.root,
-                               env=env, check=True, timeout=10)
-                config = (self.root / "env-config.js").read_text()
-                actual = json.loads(config.removeprefix("window.env = "))
-                self.assertEqual(actual["RUNNER_ROLLOUTS"], value)
 
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bind Syft's real OS inventory and Vite's real bundled JS inventory to one subject."""
+"""Bind Syft's real server inventory and Vite's real bundled JS inventory to one subject."""
 import datetime
 import hashlib
 import json
@@ -16,14 +16,8 @@ def complete(path, inspection, manifest, epoch, arch):
     if document.get("spdxVersion") != "SPDX-2.3" or document.get("SPDXID") != "SPDXRef-DOCUMENT":
         raise ValueError("expected SPDX 2.3 document")
     packages = document["packages"]
-    actual = {(package.get("name"), package.get("versionInfo")) for package in packages}
-    expected = set()
-    for block in (inspection / "lib/apk/db/installed").read_text().split("\n\n"):
-        rows = dict(line.split(":", 1) for line in block.splitlines() if line.startswith(("P:", "V:")))
-        if rows:
-            expected.add((rows["P"], rows["V"]))
-    if not expected or not expected <= actual:
-        raise ValueError("Syft inventory omits installed OS package identities")
+    if not any(package.get("name") == "stdlib" and re.fullmatch(r"go[0-9.]+", package.get("versionInfo", "")) for package in packages):
+        raise ValueError("Syft inventory omits the Go standard library of the server")
     catalogue = json.loads((inspection / "licenses/dependencies.json").read_bytes())
     relationships = document.setdefault("relationships", [])
     ids = {package["SPDXID"] for package in packages}
@@ -47,7 +41,7 @@ def complete(path, inspection, manifest, epoch, arch):
     document["name"] = "console-linux-" + arch
     document["documentNamespace"] = "https://stellwerk.dev/sbom/console/" + manifest.replace(":", "/") + "/linux/" + arch
     document["creationInfo"]["created"] = datetime.datetime.fromtimestamp(int(epoch), datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    document["documentComment"] = "OS packages catalogued by pinned Syft from the exact OCI platform. Bundled JS packages catalogued by Vite, not inferred by Syft from minified assets. License inventory does not assert legal compliance."
+    document["documentComment"] = "Server program catalogued by pinned Syft from the exact OCI platform. Bundled JS packages catalogued by Vite, not inferred by Syft from minified assets. License inventory does not assert legal compliance."
     path.write_text(json.dumps(document, sort_keys=True, indent=2) + "\n")
 
 

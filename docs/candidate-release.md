@@ -51,11 +51,11 @@ reported, not presented as byte-identical provenance.
 
 Before human publication review, the workflow scans original layers, merged
 payloads, archive contents and final metadata, and records immutable artifact
-ID/digest/run/source/checksum identities. Syft inventories installed OS packages;
+ID/digest/run/source/checksum identities. Syft inventories the server program;
 Vite supplies the actual bundled JavaScript inventory, not an inference from
 minified JavaScript. Original bundled-package notices and the application's
-license ship under both `/licenses` and `/app/build/licenses`. Exact added APK
-notices and base nginx notices are preserved separately. This inventory is not a
+license ship under both `/licenses` and `/app/build/licenses`. The
+licence of the Go standard library ships as `/licenses/go/LICENSE`. This inventory is not a
 legal certification of the distribution.
 
 After human review, the publication job verifies that same artifact again, repeats

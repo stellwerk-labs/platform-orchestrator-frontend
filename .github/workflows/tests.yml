@@ -151,9 +151,17 @@ jobs:
           pnpm run check-typescript
 
       - name: Test bundled dependency notices with Vite
-        run: |
-          pnpm run test:licenses
-          node --test scripts/verify-runtime-notices.test.mjs
+        run: pnpm run test:licenses
+
+      - name: Install Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: apps/main/server/go.mod
+          cache: false
+
+      - name: Test the web server of the image
+        working-directory: apps/main/server
+        run: go vet ./... && go test -race ./...
 
       - name: Test original-layer, final-tree and binary scanner contracts
         run: |

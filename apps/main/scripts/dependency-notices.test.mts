@@ -376,7 +376,7 @@ test('real Prettier ignores original supplemental and runtime notices without ch
   try {
     await writeFile(join(root, '.prettierignore'), await readFile(join(repo, '.prettierignore')));
     const originals = new Map<string, Buffer>();
-    for (const directory of ['apps/main/licenses/supplemental', 'scripts/runtime-notices']) {
+    for (const directory of ['apps/main/licenses/supplemental']) {
       const source = join(repo, directory);
       for (const entry of await readdir(source, { recursive: true, withFileTypes: true })) {
         if (!entry.isFile()) continue;

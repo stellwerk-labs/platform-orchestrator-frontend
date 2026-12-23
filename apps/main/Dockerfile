@@ -10,47 +10,33 @@ WORKDIR /app
 
 FROM base AS build
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
-RUN node scripts/verify-runtime-notices.mjs
 RUN pnpm run build --force
+# The server sends these copies to clients that accept gzip. Source maps stay uncompressed.
+RUN find apps/main/dist/assets apps/main/dist/images -type f \( -name '*.js' -o -name '*.css' -o -name '*.svg' -o -name '*.json' \) \
+    -exec gzip -9kn {} +
 
-FROM nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce AS apk-inputs
+FROM --platform=$BUILDPLATFORM golang:1.26.12-alpine3.24@sha256:f473c015711368d851c672cbbffac9492ca04923772cac4ca142e41a1c18f183 AS server
 ARG TARGETARCH
-COPY scripts/download-runtime-apks.sh scripts/runtime-apks.sha256 /inputs/
-RUN sh /inputs/download-runtime-apks.sh "$TARGETARCH" /apks
+WORKDIR /src
+COPY apps/main/server/ ./
+RUN --network=none CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH go build -trimpath -ldflags=-w -o /console-server .
 
-FROM nginx:1.30.9-alpine-slim@sha256:2192246648c6f5e77d39051cc572201eca0eb006a4bad0347eeab4768415b682
+FROM scratch
 ARG SOURCE_DATE_EPOCH
 
 LABEL org.opencontainers.image.source="https://github.com/stellwerk-labs/platform-orchestrator-frontend"
 
-RUN --network=none --mount=type=bind,from=apk-inputs,source=/apks,target=/apks,ro \
-    apk --no-logfile add --no-network --no-cache /apks/*.apk
-
-RUN sed -i '/^pid/d' /etc/nginx/nginx.conf && \
-    echo 'pid /tmp/nginx.pid;' >> /etc/nginx/nginx.conf && \
-    mkdir -p /var/cache/nginx/client_temp \
-             /var/cache/nginx/proxy_temp \
-             /var/cache/nginx/fastcgi_temp \
-             /var/cache/nginx/uwsgi_temp \
-             /var/cache/nginx/scgi_temp && \
-    chown -R nginx:nginx /var/cache/nginx /var/log/nginx
-
-COPY --chmod=0644 apps/main/docker/nginx.conf /etc/nginx/conf.d/default.conf
-COPY apps/main/docker/ /app/docker
+WORKDIR /app
+COPY --from=server /console-server /app/console-server
 COPY --from=build /app/apps/main/dist /app/build
 COPY --from=build /app/apps/main/dist/licenses /licenses
-COPY --from=build /app/scripts/runtime-notices /licenses/runtime-apks
-COPY --from=apk-inputs /usr/share/licenses/nginx /licenses/base/nginx
-WORKDIR /app
-
-RUN chown -R nginx:nginx /app
+COPY --from=server /usr/local/go/LICENSE /licenses/go/LICENSE
 
 ARG VERSION
 ENV VERSION=${VERSION}
 
 EXPOSE 9000
 
-# 101 - nginx
 USER 101
 
-CMD ["./docker/entry-point.sh"]
+ENTRYPOINT ["/app/console-server"]

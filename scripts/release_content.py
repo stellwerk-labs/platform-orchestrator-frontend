@@ -194,7 +194,7 @@ def safe_name(name):
 
 def notices(files):
     all_notices = {name[9:]: data for name, data in files.items() if name.startswith("licenses/")}
-    bundle = {name: data for name, data in all_notices.items() if not name.startswith(("runtime-apks/", "base/"))}
+    bundle = {name: data for name, data in all_notices.items() if name != "go/LICENSE"}
     duplicate = {name[len("app/build/licenses/"):]: data for name, data in files.items()
                  if name.startswith("app/build/licenses/")}
     if bundle != duplicate or not bundle or any(not isinstance(data, bytes) for data in bundle.values()):
@@ -234,33 +234,8 @@ def notices(files):
             packaged.add(key)
     if not identities or packaged != identities:
         raise ValueError("notice package set differs from actual bundle catalogue")
-    runtime = {name[len("runtime-apks/"):]: data for name, data in all_notices.items() if name.startswith("runtime-apks/")}
-    manifest = json.loads(runtime["manifest.json"])
-    expected = {"manifest.json"}
-    origins = set()
-    for source in manifest["sources"]:
-        if source["origin"] in origins:
-            raise ValueError("duplicate runtime notice origin")
-        origins.add(source["origin"])
-        for notice in source["notices"]:
-            name = notice["file"]
-            if (name in expected or not name.startswith(source["origin"] + "/")
-                    or not isinstance(runtime.get(name), bytes)
-                    or not runtime[name].strip() or hashlib.sha256(runtime[name]).hexdigest() != notice["sha256"]):
-                raise ValueError("runtime notice hash or source identity mismatch")
-            expected.add(name)
-    if set(runtime) != expected:
-        raise ValueError("runtime notice manifest does not cover exact files")
-    installed = set()
-    for block in files["lib/apk/db/installed"].decode().split("\n\n"):
-        package = dict(line.split(":", 1) for line in block.splitlines() if line.startswith(("P:", "V:")))
-        if package:
-            installed.add((package["P"], package["V"]))
-    if (not manifest["packages"] or any((package["name"], package["version"]) not in installed
-            or package["origin"] not in origins for package in manifest["packages"])
-            or not isinstance(all_notices.get("base/nginx/COPYRIGHT"), bytes)
-            or not all_notices["base/nginx/COPYRIGHT"].strip()):
-        raise ValueError("runtime notices do not bind installed packages or base nginx notice")
+    if not isinstance(all_notices.get("go/LICENSE"), bytes) or not all_notices["go/LICENSE"].strip():
+        raise ValueError("license of the Go standard library is absent")
     return {name: digest(data) for name, data in sorted(all_notices.items())}
 
 
@@ -321,8 +296,7 @@ def export(layout, output, architectures):
         image_config = config.get("config", {})
         if (config.get("os"), config.get("architecture")) != ("linux", arch):
             raise ValueError("image config architecture mismatch")
-        if (image_config.get("Entrypoint") != ["/docker-entrypoint.sh"]
-                or image_config.get("Cmd") != ["./docker/entry-point.sh"]
+        if (image_config.get("Entrypoint") != ["/app/console-server"] or image_config.get("Cmd")
                 or image_config.get("User") != "101" or image_config.get("WorkingDir") != "/app"):
             raise ValueError("unexpected Console startup configuration")
         files, modes, diff_ids, layers = {}, {}, [], []
@@ -394,9 +368,8 @@ def export(layout, output, architectures):
         if config.get("rootfs") != {"type": "layers", "diff_ids": diff_ids}:
             raise ValueError("layer diff ID mismatch")
         destination = output / arch
-        required = [name for name in files if name.startswith(("app/build/", "app/docker/", "licenses/"))]
-        required += ["lib/apk/db/installed", "etc/nginx/conf.d/default.conf"]
-        required += [name for name in files if name.startswith("usr/share/licenses/")]
+        required = [name for name in files if name.startswith(("app/build/", "licenses/"))]
+        required.append("app/console-server")
         for name in required:
             if any(str(parent) in files for parent in PurePosixPath(name).parents):
                 raise ValueError("required payload has a non-directory ancestor")
@@ -406,12 +379,10 @@ def export(layout, output, architectures):
             target = destination / name
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(content)
-        for name in ("app/build/index.html", "app/docker/entry-point.sh", "app/docker/init-env.sh"):
-            if not isinstance(files.get(name), bytes) or not files[name].strip():
-                raise ValueError("required Console startup file missing")
-        for name in ("app/docker/entry-point.sh", "app/docker/init-env.sh"):
-            if not modes.get(name, 0) & 0o111:
-                raise ValueError("Console startup script is not executable")
+        if not files.get("app/build/index.html", b"").strip():
+            raise ValueError("required Console start page missing")
+        if not modes["app/console-server"] & 0o111:
+            raise ValueError("Console server is not executable")
         license_hashes = notices(files)
         payloads[arch] = {"manifest": descriptor["digest"], "config": manifest["config"]["digest"],
                           "layers": layers, "diffIds": diff_ids, "licenses": license_hashes}

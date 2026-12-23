@@ -18,15 +18,12 @@ class SBOMTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
-        (self.root / "lib/apk/db").mkdir(parents=True)
-        (self.root / "lib/apk/db/installed").write_text("P:nginx\nV:1.0-r0\n\nP:bash\nV:5.3-r1\n")
         (self.root / "licenses").mkdir()
         (self.root / "licenses/dependencies.json").write_text(json.dumps([
             {"name": "@example/bundled", "version": "2.0.0", "identifier": "MIT", "text": "original license"}
         ]))
         self.document = {"spdxVersion": "SPDX-2.3", "SPDXID": "SPDXRef-DOCUMENT", "creationInfo": {},
-                         "packages": [{"name": "nginx", "versionInfo": "1.0-r0", "SPDXID": "SPDXRef-nginx"},
-                                      {"name": "bash", "versionInfo": "5.3-r1", "SPDXID": "SPDXRef-bash"}]}
+                         "packages": [{"name": "stdlib", "versionInfo": "go1.26.12", "SPDXID": "SPDXRef-stdlib"}]}
         self.path = self.root / "sbom.json"
 
     def complete(self, document=None, manifest=MANIFEST, arch="arm64"):
@@ -34,9 +31,9 @@ class SBOMTests(unittest.TestCase):
         sbom.complete(self.path, self.root, manifest, "0", arch)
         return json.loads(self.path.read_text())
 
-    def test_exact_os_coverage_and_vite_inventory_subject(self):
+    def test_server_and_vite_inventory_subject(self):
         result = self.complete()
-        self.assertEqual(len(result["packages"]), 3)
+        self.assertEqual(len(result["packages"]), 2)
         bundled = result["packages"][-1]
         self.assertEqual(bundled["name"], "@example/bundled")
         self.assertEqual(bundled["licenseDeclared"], "MIT")
@@ -50,9 +47,8 @@ class SBOMTests(unittest.TestCase):
         self.complete()
         self.assertEqual(self.path.read_bytes(), first)
 
-    def test_missing_or_different_os_package_refused(self):
-        for packages in (self.document["packages"][:1],
-                         [dict(item, versionInfo="different") for item in self.document["packages"]]):
+    def test_missing_or_unversioned_server_refused(self):
+        for packages in ([], [dict(self.document["packages"][0], versionInfo="")]):
             with self.assertRaises(ValueError):
                 self.complete(dict(self.document, packages=packages))
 
