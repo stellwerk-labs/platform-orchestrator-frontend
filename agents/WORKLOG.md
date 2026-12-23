@@ -99,3 +99,9 @@ Final fresh review by an independent reviewer approved the corrected Console dif
 ## 2026-12-06: Pipeline RC
 
 - Regenerated only the pipeline Orval project, added curl editing and outcome display, and checked TypeScript, focused formatting/lint, 60 Vitest cases and Chromium component fixtures. Two DeploymentOrigin failures reproduce on the original base. See `DECISIONS.md` and `LEARNINGS.md`.
+
+## 2026-12-23: Security patch 1.8.1
+
+- NGINX 1.30.9, Node 22.24.0, Axios 1.22.0, React Router 7.18.8, Vite 8.3.8 and overrides for cross-spawn, ws and es-toolkit. See DECISIONS.md and LEARNINGS.md.
+- TypeScript, ESLint, jscpd, Orval, licence and notice checks, the seven Python release contracts, 822 unit tests, 20 browser tests (1 skipped by the suite) and both native browser suites pass. One unit test timed out once under parallel load and passed in the repeated shard.
+- `pnpm audit --prod`: 3 high before, 0 after. All dependencies: 2 critical before, 0 after; 3 high remain in build and test tools.

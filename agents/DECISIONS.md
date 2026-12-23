@@ -101,3 +101,10 @@ A release-control correction after a reserved candidate gets a forward candidate
 ## 2026-12-06: Pipeline RC
 
 - Use the existing Designer and Approval control, with phase-specific curl fields and Code for query mappings. Keep the existing approval stage, show curl warnings in amber, and match the canonical signed pipeline schema.
+
+## 2026-12-23: Security patch 1.8.1
+
+- Take only updates that close a published finding. Major versions (Ant Design 6, React Router 8, ESLint 10, TypeScript 7 and others) stay out of a patch.
+- Pin Vite with `~8.3.8`. `^8.3.8` resolved to 8.4.1, a larger step than the fix needs.
+- Leave parse5 and domutils. Both fixes need a major version of the tool that uses them, and the inputs are files of this repository.
+- Leave BusyBox and zlib to the NGINX base image. Pinning them here needs their packages and notices for findings the Console does not reach. Take a newer base image when one exists.

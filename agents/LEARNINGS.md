@@ -85,3 +85,9 @@ Keep the candidate header and documentation entry aligned with the corrected rel
 ## 2026-12-06: Pipeline RC
 
 - A catalogue can list the same tool ID in multiple phases. Match both when building Designer and preview rows. A Chromium component fixture qualifies actual input behavior without a deployment service.
+
+## 2026-12-23: Security patch 1.8.1
+
+- Only `pnpm.overrides` in `package.json` takes effect. The `overrides` list in `pnpm-workspace.yaml` is ignored while the other exists; the lockfile header shows the active list. Merging the two is a separate change.
+- `Roles.test.tsx` needs about one second alone and can exceed its five-second limit on a loaded machine.
+- `e2e:ci` needs `serve` on `PATH` and a finished production build.

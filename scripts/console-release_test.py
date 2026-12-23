@@ -38,10 +38,10 @@ class ReleaseTests(unittest.TestCase):
         dockerfile = (ROOT / "apps/main/Dockerfile").read_text()
         stages = [line for line in dockerfile.splitlines() if line.startswith("FROM ")]
         self.assertEqual(stages, [
-            "FROM --platform=$BUILDPLATFORM node:22.23.3-bookworm-slim@sha256:c3de60bf2f9dd0ac6370e6117950ff62d6e339527e7472301c9c78a017978392 AS base",
+            "FROM --platform=$BUILDPLATFORM node:22.24.0-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e AS base",
             "FROM base AS build",
-            "FROM nginx:1.30.5-alpine@sha256:0985e772fb9f729e6fa0980da05fca5d9c468e870eed43071545afa9d2e27d94 AS apk-inputs",
-            "FROM nginx:1.30.5-alpine-slim@sha256:32463212baf0e7d91aded2e9b843a4f2b9e017804b8c9d5bae7b51dcef64389c",
+            "FROM nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce AS apk-inputs",
+            "FROM nginx:1.30.9-alpine-slim@sha256:2192246648c6f5e77d39051cc572201eca0eb006a4bad0347eeab4768415b682",
         ])
         self.assertIn('ARG TARGETARCH\n', dockerfile)
         self.assertIn('RUN sh /inputs/download-runtime-apks.sh "$TARGETARCH" /apks', dockerfile)
