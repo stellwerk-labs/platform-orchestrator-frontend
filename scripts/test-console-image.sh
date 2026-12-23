@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
-image="${1:?usage: test-console-image.sh LOADED_IMAGE INSPECTION_REPORT}"
-report="${2:?inspection report required}"
+image="${1:?usage: test-console-image.sh LOADED_IMAGE [INSPECTION_REPORT]}"
+report="${2:-}"
+if [[ -n "$report" ]]; then
 actual="$(docker image inspect --format '{{.Os}}/{{.Architecture}} {{.Id}}' "$image")"
 python3 - "$report" "$actual" <<'PY'
 import json, sys
@@ -14,6 +15,7 @@ payloads = report["payloads"]
 if os != "linux" or arch not in payloads or identity not in (report["index"], payloads[arch]["config"]):
     raise SystemExit("loaded image differs from inspected OCI identity")
 PY
+fi
 container="$(timeout -k 5s 30s docker run -d --pull=never --read-only --cap-drop ALL --cpus 1 --memory 256m \
   --pids-limit 128 --publish 127.0.0.1::9000 \
   --env BASE_URL=https://api.example.org --env ENVIRONMENT_NAME=qualification-regression \
@@ -52,6 +54,7 @@ with urlopen(base + asset, timeout=5) as response:
     script = response.read()
     assert script and "public" in response.headers["Cache-Control"]
 with urlopen(Request(base + asset, headers={"Accept-Encoding": "gzip"}), timeout=5) as response:
+    assert response.headers["Content-Type"].startswith("text/javascript")
     assert response.headers["Content-Encoding"] == "gzip" and response.headers["Vary"] == "Accept-Encoding"
     assert gzip.decompress(response.read()) == script
 for missing in ("/assets/missing.js", "/images/missing.png"):

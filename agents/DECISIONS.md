@@ -102,9 +102,17 @@ A release-control correction after a reserved candidate gets a forward candidate
 
 - Use the existing Designer and Approval control, with phase-specific curl fields and Code for query mappings. Keep the existing approval stage, show curl warnings in amber, and match the canonical signed pipeline schema.
 
-## 2026-12-23: Security patch 1.8.1
+## 2026-12-23: Console 1.9.0
 
 - Take only updates that close a published finding. Major versions (Ant Design 6, React Router 8, ESLint 10, TypeScript 7 and others) stay out of a patch.
 - Pin Vite with `~8.3.8`. `^8.3.8` resolved to 8.4.1, a larger step than the fix needs.
 - Leave parse5 and domutils. Both fixes need a major version of the tool that uses them, and the inputs are files of this repository.
-- Leave BusyBox and zlib to the NGINX base image. Pinning them here needs their packages and notices for findings the Console does not reach. Take a newer base image when one exists.
+- The owner decided to replace NGINX. It only served files, sent unknown paths to `index.html`, set cache headers and compressed. A Go program with the standard library does the same in about 130 lines, needs no package updates and no notices except the Go licence. A maintained static server was not chosen because the settings from the environment would still need a separate start script.
+- The base is `scratch`: the server makes no outgoing connection and needs neither certificates nor time zones.
+- The image build compresses scripts, styles and images. Compressing at startup would delay the first health check on small CPU limits.
+- No access log: Envoy Gateway writes one by default, and the health checks would fill it.
+- No `http.ServeMux`: it redirects paths with `//` and encodes `%20` in them twice.
+- The image test runs in the pull request checks. It built and started the image nowhere before, and a failure after the merge would leave a tag without an image.
+- The scan compares every compressed copy with its original, because it does not look into `.gz` files.
+- Go has one version: `go.mod` names it, and the build image and the SBOM must match. Dependabot now watches the base images.
+- Minor version, because the image has no shell any more and a mounted NGINX configuration stops working.

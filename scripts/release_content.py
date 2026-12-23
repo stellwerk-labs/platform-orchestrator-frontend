@@ -297,7 +297,7 @@ def export(layout, output, architectures):
         if (config.get("os"), config.get("architecture")) != ("linux", arch):
             raise ValueError("image config architecture mismatch")
         if (image_config.get("Entrypoint") != ["/app/console-server"] or image_config.get("Cmd")
-                or image_config.get("User") != "101" or image_config.get("WorkingDir") != "/app"):
+                or image_config.get("User") != "101:101" or image_config.get("WorkingDir") != "/app"):
             raise ValueError("unexpected Console startup configuration")
         files, modes, diff_ids, layers = {}, {}, [], []
         for number, layer in enumerate(manifest["layers"]):
@@ -381,6 +381,9 @@ def export(layout, output, architectures):
             target.write_bytes(content)
         if not files.get("app/build/index.html", b"").strip():
             raise ValueError("required Console start page missing")
+        for name in required:
+            if name.startswith("app/build/") and name.endswith(".gz") and decode_gzip_members(files[name])[0] != files.get(name[:-3]):
+                raise ValueError("compressed copy differs from its scanned original")
         if not modes["app/console-server"] & 0o111:
             raise ValueError("Console server is not executable")
         license_hashes = notices(files)
@@ -483,24 +486,8 @@ def text_views(data):
         cleaned = re.sub(rb"""data:image/(png|jpeg|gif|webp);base64,([^"'`\\\s<>)]*)""", image, value)
         cleaned = re.sub(rb"""(["'`])([Mm][MmZzLlHhVvCcSsQqTtAa0-9eE.,+\- \t\r\n]+)\1""",
                          lambda match: b"" if svg_path(match[2]) else match[0], cleaned)
-        def apk_checksum(match):
-            decoded = base64.b64decode(match[1], validate=True)
-            return b"" if len(decoded) == 20 and base64.b64encode(decoded) == match[1] else match[0]
-        cleaned = re.sub(rb"(?m)^Z:Q1([A-Za-z0-9+/]{27}=)$", apk_checksum, cleaned)
         short.append(cleaned)
     return values, short, images
-
-
-def apk_markers(data):
-    # Artifact policy, not a claim that Gitleaks detects low-entropy mutations.
-    # Only these complete public vendor records are permitted. See the pinned
-    # source and patch identity in gitleaks.toml; never exempt a whole binary.
-    for match in re.finditer(rb"APK_(?:PREUPGRADE|SELFUPGRADE)_TOKEN=", data):
-        start, end = match.start(), match.end() + 16
-        if (data[match.end():end] != b"laiNgeiThu6ip1Tf"
-                or start > 0 and 32 <= data[start - 1] <= 126
-                or end < len(data) and 32 <= data[end] <= 126):
-            raise ValueError("unrecognized public APK cache-version record")
 
 
 def scan(directory, forbidden=()):
@@ -521,7 +508,6 @@ def scan(directory, forbidden=()):
             raise ValueError("private reference scan found prohibited content")
         if path.is_file():
             data = path.read_bytes()
-            apk_markers(data)
             # Three-character planning identifiers collide with ELF machine
             # instructions. Apply them to text; binary content still gets the
             # complete secret scan and all concrete path/owner/URL patterns.

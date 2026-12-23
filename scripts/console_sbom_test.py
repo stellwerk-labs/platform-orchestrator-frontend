@@ -47,8 +47,8 @@ class SBOMTests(unittest.TestCase):
         self.complete()
         self.assertEqual(self.path.read_bytes(), first)
 
-    def test_missing_or_unversioned_server_refused(self):
-        for packages in ([], [dict(self.document["packages"][0], versionInfo="")]):
+    def test_missing_or_untested_go_version_refused(self):
+        for packages in ([], [dict(self.document["packages"][0], versionInfo="go1.26.11")]):
             with self.assertRaises(ValueError):
                 self.complete(dict(self.document, packages=packages))
 

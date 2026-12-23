@@ -86,12 +86,17 @@ func renderPage(files fs.FS, lookup func(string) (string, bool)) ([]byte, error)
 }
 
 func newHandler(files fs.FS, page []byte) http.Handler {
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
-	mux.HandleFunc("GET /{name...}", func(w http.ResponseWriter, r *http.Request) {
-		name := r.PathValue("name")
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.Header().Set("Allow", "GET, HEAD")
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		name := strings.TrimPrefix(r.URL.Path, "/")
 		asset, image := strings.HasPrefix(name, "assets/"), strings.HasPrefix(name, "images/")
 		switch {
+		case name == "health":
+			w.WriteHeader(http.StatusOK)
 		case name != "index.html" && isFile(files, name):
 			switch {
 			case asset: // the names contain a hash of the content
@@ -110,7 +115,6 @@ func newHandler(files fs.FS, page []byte) http.Handler {
 			_, _ = w.Write(page)
 		}
 	})
-	return mux
 }
 
 // serveFile prefers the compressed copy that the image build puts next to a file.

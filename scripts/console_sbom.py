@@ -7,6 +7,8 @@ from pathlib import Path
 import re
 import sys
 
+GO_MOD = Path(__file__).resolve().parent.parent / "apps/main/server/go.mod"
+
 
 def complete(path, inspection, manifest, epoch, arch):
     if not re.fullmatch(r"sha256:[0-9a-f]{64}", manifest) or arch not in ("amd64", "arm64"):
@@ -16,8 +18,9 @@ def complete(path, inspection, manifest, epoch, arch):
     if document.get("spdxVersion") != "SPDX-2.3" or document.get("SPDXID") != "SPDXRef-DOCUMENT":
         raise ValueError("expected SPDX 2.3 document")
     packages = document["packages"]
-    if not any(package.get("name") == "stdlib" and re.fullmatch(r"go[0-9.]+", package.get("versionInfo", "")) for package in packages):
-        raise ValueError("Syft inventory omits the Go standard library of the server")
+    go = re.search(r"(?m)^go (\S+)$", GO_MOD.read_text())[1]
+    if [package.get("versionInfo") for package in packages if package.get("name") == "stdlib"] != ["go" + go]:
+        raise ValueError("Syft inventory does not name the tested Go version of the server")
     catalogue = json.loads((inspection / "licenses/dependencies.json").read_bytes())
     relationships = document.setdefault("relationships", [])
     ids = {package["SPDXID"] for package in packages}

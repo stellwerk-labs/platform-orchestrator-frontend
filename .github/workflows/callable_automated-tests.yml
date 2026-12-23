@@ -110,6 +110,20 @@ jobs:
         env:
           CI: true
 
+  image:
+    name: Image
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.candidate_sha || github.ref }}
+          persist-credentials: false
+      - name: Build and start the image
+        run: |
+          docker build --file apps/main/Dockerfile --tag console-test .
+          bash scripts/test-console-image.sh console-test
+
   native-pipeline-browser:
     name: Native pipeline browser (${{ matrix.suite }})
     runs-on: ubuntu-latest

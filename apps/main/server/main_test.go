@@ -81,6 +81,7 @@ func TestHandler(t *testing.T) {
 		{"GET", "/assets/old-2b.js", "gzip", 404, "", "", ""},
 		{"GET", "/images/none.png", "", 404, "", "", ""},
 		{"GET", "/..%2f..%2fetc/passwd", "", 200, "rendered", "text/html; charset=utf-8", never},
+		{"GET", "/orgs/a%20b//c", "", 200, "rendered", "text/html; charset=utf-8", never},
 		{"HEAD", "/assets/app-1a.js", "gzip", 200, "", "text/javascript; charset=utf-8", year},
 		{"GET", "/health", "", 200, "", "", ""},
 		{"POST", "/", "", 405, "", "", ""},

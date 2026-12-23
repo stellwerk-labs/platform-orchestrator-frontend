@@ -50,7 +50,7 @@ class ReleaseTests(unittest.TestCase):
             "COPY --from=build /app/apps/main/dist/licenses /licenses",
             "COPY --from=server /usr/local/go/LICENSE /licenses/go/LICENSE",
         ])
-        self.assertIn("USER 101\n", dockerfile)
+        self.assertIn("USER 101:101\n", dockerfile)
 
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()

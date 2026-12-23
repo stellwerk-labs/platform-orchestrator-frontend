@@ -37,6 +37,6 @@ ENV VERSION=${VERSION}
 
 EXPOSE 9000
 
-USER 101
+USER 101:101
 
 ENTRYPOINT ["/app/console-server"]
