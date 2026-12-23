@@ -361,7 +361,7 @@ for (const kind of [
   });
 }
 
-test('real Prettier ignores original supplemental and runtime notices without changing their bytes', async () => {
+test('real Prettier ignores original supplemental notices without changing their bytes', async () => {
   const repo = fileURLToPath(new URL('../../../', import.meta.url));
   const root = await mkdtemp(join(tmpdir(), 'console-prettier-notices-'));
   const prettier = require.resolve('prettier/bin/prettier.cjs');
@@ -376,17 +376,16 @@ test('real Prettier ignores original supplemental and runtime notices without ch
   try {
     await writeFile(join(root, '.prettierignore'), await readFile(join(repo, '.prettierignore')));
     const originals = new Map<string, Buffer>();
-    for (const directory of ['apps/main/licenses/supplemental']) {
-      const source = join(repo, directory);
-      for (const entry of await readdir(source, { recursive: true, withFileTypes: true })) {
-        if (!entry.isFile()) continue;
-        const name = join(directory, entry.parentPath.slice(source.length), entry.name);
-        const bytes = await readFile(join(repo, name));
-        originals.set(name, bytes);
-        await mkdir(dirname(join(root, name)), { recursive: true });
-        await writeFile(join(root, name), bytes);
-        assert.equal(JSON.parse(run('--file-info', name)).ignored, true, name);
-      }
+    const directory = 'apps/main/licenses/supplemental';
+    const original = join(repo, directory);
+    for (const entry of await readdir(original, { recursive: true, withFileTypes: true })) {
+      if (!entry.isFile()) continue;
+      const name = join(directory, entry.parentPath.slice(original.length), entry.name);
+      const bytes = await readFile(join(repo, name));
+      originals.set(name, bytes);
+      await mkdir(dirname(join(root, name)), { recursive: true });
+      await writeFile(join(root, name), bytes);
+      assert.equal(JSON.parse(run('--file-info', name)).ignored, true, name);
     }
     const manifest = JSON.parse(
       await readFile(join(repo, 'apps/main/licenses/supplemental/manifest.json'), 'utf8'),

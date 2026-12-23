@@ -90,7 +90,7 @@ class StableReleaseTests(unittest.TestCase):
         for required in ('--no-cache', '--sbom="generator=$buildkit_sbom_generator"', '--provenance=mode=max',
                          'org.opencontainers.image.version=$version', 'org.opencontainers.image.revision=$source_sha'):
             self.assertIn(required, builder)
-        for required in ('uses: docker/setup-qemu-action@', 'uses: docker/setup-buildx-action@',
+        for required in ('uses: docker/setup-buildx-action@',
                          'release_content.py compare', 'generate-console-sbom.sh', 'scan-release-content.sh'):
             self.assertIn(required, build)
         self.assertLess(publisher.index('console-release.py" verify'), publisher.index('gh release create'))

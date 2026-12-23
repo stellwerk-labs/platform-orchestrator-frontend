@@ -5,9 +5,8 @@ import copy
 import hashlib
 import importlib.util
 import json
-import os
 from pathlib import Path
-import subprocess
+import re
 import tarfile
 import tempfile
 import unittest
@@ -37,10 +36,11 @@ class ReleaseTests(unittest.TestCase):
     def test_browser_assets_build_natively_without_changing_target_runtime(self):
         dockerfile = (ROOT / "apps/main/Dockerfile").read_text()
         stages = [line for line in dockerfile.splitlines() if line.startswith("FROM ")]
+        go = re.search(r"(?m)^go (\S+)$", (ROOT / "apps/main/server/go.mod").read_text())[1]
         self.assertEqual(stages, [
             "FROM --platform=$BUILDPLATFORM node:22.24.0-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e AS base",
             "FROM base AS build",
-            "FROM --platform=$BUILDPLATFORM golang:1.26.12-alpine3.24@sha256:f473c015711368d851c672cbbffac9492ca04923772cac4ca142e41a1c18f183 AS server",
+            f"FROM --platform=$BUILDPLATFORM golang:{go}-alpine3.24@sha256:f473c015711368d851c672cbbffac9492ca04923772cac4ca142e41a1c18f183 AS server",
             "FROM scratch",
         ])
         self.assertEqual([line for line in dockerfile.splitlines()
