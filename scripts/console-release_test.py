@@ -5,9 +5,8 @@ import copy
 import hashlib
 import importlib.util
 import json
-import os
 from pathlib import Path
-import subprocess
+import re
 import tarfile
 import tempfile
 import unittest
@@ -37,45 +36,21 @@ class ReleaseTests(unittest.TestCase):
     def test_browser_assets_build_natively_without_changing_target_runtime(self):
         dockerfile = (ROOT / "apps/main/Dockerfile").read_text()
         stages = [line for line in dockerfile.splitlines() if line.startswith("FROM ")]
+        go = re.search(r"(?m)^go (\S+)$", (ROOT / "apps/main/server/go.mod").read_text())[1]
         self.assertEqual(stages, [
-            "FROM --platform=$BUILDPLATFORM node:22.23.3-bookworm-slim@sha256:c3de60bf2f9dd0ac6370e6117950ff62d6e339527e7472301c9c78a017978392 AS base",
+            "FROM --platform=$BUILDPLATFORM node:22.24.0-trixie-slim@sha256:45721e27b64d8e502e2f73c1662ecc4ec1e21da6c750402cbff7b508b4e42298 AS base",
             "FROM base AS build",
-            "FROM nginx:1.30.5-alpine@sha256:0985e772fb9f729e6fa0980da05fca5d9c468e870eed43071545afa9d2e27d94 AS apk-inputs",
-            "FROM nginx:1.30.5-alpine-slim@sha256:32463212baf0e7d91aded2e9b843a4f2b9e017804b8c9d5bae7b51dcef64389c",
+            f"FROM --platform=$BUILDPLATFORM golang:{go}-alpine3.25@sha256:4d2cf55d41880773be5cf6ad35fbdd53d3555d44e476a7892594482eac973bbe AS server",
+            "FROM scratch",
         ])
-        self.assertIn('ARG TARGETARCH\n', dockerfile)
-        self.assertIn('RUN sh /inputs/download-runtime-apks.sh "$TARGETARCH" /apks', dockerfile)
         self.assertEqual([line for line in dockerfile.splitlines()
-                          if line.startswith("COPY --from=build ")], [
+                          if line.startswith("COPY --from=")], [
+            "COPY --from=server /console-server /app/console-server",
             "COPY --from=build /app/apps/main/dist /app/build",
             "COPY --from=build /app/apps/main/dist/licenses /licenses",
-            "COPY --from=build /app/scripts/runtime-notices /licenses/runtime-apks",
+            "COPY --from=server /usr/local/go/LICENSE /licenses/go/LICENSE",
         ])
-        self.assertIn("USER 101\n", dockerfile)
-
-    def test_runtime_apk_install_does_not_embed_wall_clock_logs(self):
-        dockerfile = (ROOT / "apps/main/Dockerfile").read_text()
-        final = dockerfile.rsplit("FROM nginx:", 1)[1]
-        self.assertIn("apk --no-logfile add --no-network --no-cache /apks/*.apk", final)
-        self.assertIn("RUN --network=none --mount=type=bind,from=apk-inputs,source=/apks,target=/apks,ro", final)
-        for forbidden in ("rm /var/log/apk.log", "rm -f /var/log/apk.log", "--allow-untrusted", "--no-scripts", ">/dev/null"):
-            self.assertNotIn(forbidden, final)
-
-    def test_runtime_pipeline_flag_preserves_explicit_opt_in(self):
-        docker = ROOT / "apps/main/docker"
-        target = self.root / "docker"
-        target.mkdir()
-        (target / "init-env-vars").write_bytes((docker / "init-env-vars").read_bytes())
-        for value in ("true", "false", None):
-            with self.subTest(value=value):
-                env = {"PATH": os.environ["PATH"]}
-                if value is not None:
-                    env["RUNNER_ROLLOUTS"] = value
-                subprocess.run(["bash", str(docker / "init-env.sh")], cwd=self.root,
-                               env=env, check=True, timeout=10)
-                config = (self.root / "env-config.js").read_text()
-                actual = json.loads(config.removeprefix("window.env = "))
-                self.assertEqual(actual["RUNNER_ROLLOUTS"], value)
+        self.assertIn("USER 101:101\n", dockerfile)
 
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()

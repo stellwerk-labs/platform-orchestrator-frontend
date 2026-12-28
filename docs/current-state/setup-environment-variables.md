@@ -14,7 +14,7 @@ Locally:
 
 Running with Docker:
 
-- `docker/init-env-vars` (when running with docker): list of env vars read from the docker container environment
+- `settings` in `server/main.go` (when running with docker): list of env vars read from the docker container environment
 
 Processing env vars at runtime (all modes):
 

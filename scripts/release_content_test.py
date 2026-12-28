@@ -36,7 +36,7 @@ def layer(entries, pax_metadata=None, trailing_bytes=b""):
         for name, data in entries.items():
             entry = tarfile.TarInfo(name)
             entry.pax_headers = pax_metadata or {}
-            entry.mode = 0o755 if name.startswith("app/docker/") else 0o644
+            entry.mode = 0o755 if name == "app/console-server" else 0o644
             if isinstance(data, tuple):
                 entry.type, entry.linkname = data
             else:
@@ -69,15 +69,7 @@ def license_bundle():
     files["manifest.sha256"] = "".join(hashlib.sha256(data).hexdigest() + "  " + name + "\n"
                                       for name, data in sorted(files.items())).encode()
     result = {prefix + name: data for prefix in ("licenses/", "app/build/licenses/") for name, data in files.items()}
-    runtime = b"fixture runtime license"
-    result["licenses/runtime-apks/fixture/COPYING"] = runtime
-    result["licenses/runtime-apks/manifest.json"] = encoded({
-        "packages": [{"name": "fixture", "version": "1", "origin": "fixture"}],
-        "sources": [{"origin": "fixture", "notices": [
-            {"file": "fixture/COPYING", "sha256": hashlib.sha256(runtime).hexdigest()}]}],
-    })
-    result["licenses/base/nginx/COPYRIGHT"] = b"base nginx copyright"
-    result["lib/apk/db/installed"] = b"P:fixture\nV:1\n"
+    result["licenses/go/LICENSE"] = b"go license"
     return result
 
 
@@ -94,15 +86,13 @@ def layout(root, extra=None, whiteout=False, mutate=None, missing_provenance=Fal
     manifests = []
     for arch in ("amd64", "arm64"):
         entries = license_bundle()
-        entries.update({"app/build/index.html": b"application", "app/docker/entry-point.sh": b"#!/bin/sh",
-                        "app/docker/init-env.sh": b"#!/bin/sh", "lib/apk/db/installed": b"P:fixture\nV:1\n",
-                        "etc/nginx/conf.d/default.conf": b"server {}"})
+        entries.update({"app/build/index.html": b"application", "app/console-server": b"server"})
         if extra:
             entries.update(extra)
         raws = [layer(entries, pax_metadata, trailing_bytes)]
         if whiteout:
             raws.append(layer({"app/build/.wh.removed": b""}))
-        config = {"os": "linux", "architecture": arch, "config": {"User": "101", "Entrypoint": ["/docker-entrypoint.sh"], "Cmd": ["./docker/entry-point.sh"], "WorkingDir": "/app"},
+        config = {"os": "linux", "architecture": arch, "config": {"User": "101:101", "Entrypoint": ["/app/console-server"], "WorkingDir": "/app"},
                   "rootfs": {"type": "layers", "diff_ids": [content.digest(raw) for raw in raws]}}
         image = {"schemaVersion": 2, "config": store(encoded(config), "application/vnd.oci.image.config.v1+json"),
                  "layers": [store(compress(raw) if compress else gzip.compress(raw, mtime=0), "application/vnd.oci.image.layer.v1.tar+gzip") for raw in raws]}
@@ -188,18 +178,23 @@ class ContentTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             content.notices(files)
 
-    def test_runtime_notice_bytes_and_installed_version_are_bound(self):
-        for name, replacement in (("licenses/runtime-apks/fixture/COPYING", b"changed"),
-                                  ("lib/apk/db/installed", b"P:fixture\nV:2\n"),
-                                  ("licenses/base/nginx/COPYRIGHT", b"")):
-            files = license_bundle()
-            files[name] = replacement
+    def test_go_license_is_required(self):
+        for change in ({"licenses/go/LICENSE": b""}, {"licenses/go/other": b"unknown"}):
             with self.assertRaises(ValueError):
-                content.notices(files)
+                content.notices({**license_bundle(), **change})
+
+    def test_compressed_copy_must_match_its_original(self):
+        copies = {"app/build/app.js": b"script", "app/build/app.js.gz": gzip.compress(b"script", mtime=0)}
+        self.export(extra=copies)
+        for change in ({"app/build/app.js": b"other"}, {"app/build/lonely.js.gz": copies["app/build/app.js.gz"]}):
+            with tempfile.TemporaryDirectory() as temporary, self.assertRaises(ValueError):
+                root = Path(temporary)
+                layout(root / "image", extra={**copies, **change})
+                content.export(root / "image", root / "output", ["amd64", "arm64"])
 
     def test_startup_payload_link_fails(self):
         with self.assertRaises(ValueError):
-            self.export(extra={"app/docker/entry-point.sh": (tarfile.SYMTYPE, "/elsewhere")})
+            self.export(extra={"app/console-server": (tarfile.SYMTYPE, "/elsewhere")})
 
     def test_startup_config_fails(self):
         def change(arch, image, config, store):
@@ -228,24 +223,6 @@ class ContentTests(unittest.TestCase):
         result = self.scanner(self.root / "output")
         self.assertNotEqual(result.returncode, 0)
         self.assertNotIn(token, result.stdout + result.stderr)
-
-    def test_exact_public_apk_marker_records_only(self):
-        directory = self.root / "apk-markers"
-        directory.mkdir()
-        file = directory / "content"
-        marker = b"laiNgeiThu6ip1Tf"
-        records = [key + b"=" + marker for key in (b"APK_PREUPGRADE_TOKEN", b"APK_SELFUPGRADE_TOKEN")]
-        for record in records:
-            for separator in (b"\n", b"\0"):
-                file.write_bytes(separator + record + separator)
-                self.assertEqual(self.scanner(directory).returncode, 0)
-                for changed in (record[:-1], record[:-1] + b"e", record + b"x", b"X" + record):
-                    file.write_bytes(separator + changed + separator)
-                    self.assertNotEqual(self.scanner(directory).returncode, 0)
-                file.write_bytes(separator + record + separator + b"secret=" + b"8Zp7Xa5yT2k9Nc4m" + separator)
-                self.assertNotEqual(self.scanner(directory).returncode, 0)
-        file.write_bytes(b"\0OTHER_TOKEN=" + marker + b"\0")
-        self.assertNotEqual(self.scanner(directory).returncode, 0)
 
     def test_gzip_optional_metadata_in_every_oci_member_is_scanned(self):
         seed = ("ghp_" + "".join(random.Random(41).sample(string.ascii_letters + string.digits, 36))).encode()
@@ -461,21 +438,6 @@ class ContentTests(unittest.TestCase):
                 write(png)
                 file.write_bytes(file.read_bytes() + b" " + b"C" + b"01")
                 self.assertNotEqual(self.scanner(directory).returncode, 0)
-
-    def test_only_exact_apk_sha1_records_ignore_short_ids(self):
-        directory = self.root / "apk-records"
-        directory.mkdir()
-        file = directory / "installed"
-        checksum = b"AAAA/" + b"C" + b"01/" + b"A" * 18 + b"="
-        self.assertEqual(len(base64.b64decode(checksum, validate=True)), 20)
-        file.write_bytes(b"Z:Q1" + checksum + b"\n")
-        self.assertEqual(self.scanner(directory).returncode, 0)
-        for data in (b"Z:Q1" + checksum[:-1], b"P:" + checksum,
-                     b"Z:Q1" + checksum + b"\n" + b"C" + b"01"):
-            file.write_bytes(data)
-            self.assertNotEqual(self.scanner(directory).returncode, 0)
-        file.write_bytes(b"Z:Q1" + checksum + b"\n/" + b"Users/private-user/work")
-        self.assertNotEqual(self.scanner(directory).returncode, 0)
 
     def test_bounded_archive_decompression(self):
         directory = self.root / "archive"

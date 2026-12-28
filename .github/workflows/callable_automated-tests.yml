@@ -8,12 +8,12 @@ on:
         type: string
 
 env:
-  NODE_VERSION: 22
+  NODE_VERSION: "22.24.0"
 
 jobs:
   run-unit-tests:
     name: 🧪 Unit tests
-    timeout-minutes: 5
+    timeout-minutes: 12
     runs-on: ubuntu-latest
 
     steps:
@@ -43,7 +43,7 @@ jobs:
 
       - name: Run unit tests with coverage
         run: |
-          pnpm run test:ci -- --coverage
+          pnpm run test:ci -- --coverage --maxWorkers=2
         env:
           CI: true
           VITE_BASE_URL: http://example.com
@@ -94,10 +94,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Install ${{ matrix.browser }} browser
-        run: npx playwright install --with-deps -- ${{ matrix.browser }}
-
-      - name: Install serve package
-        run: pnpm install -g serve
+        run: pnpm --filter main-app --fail-if-no-match exec playwright install --with-deps ${{ matrix.browser }}
 
       - name: Run production build
         run: pnpm run build
@@ -109,6 +106,20 @@ jobs:
         run: pnpm run e2e:ci -- --browser=${{ matrix.browser }}
         env:
           CI: true
+
+  image:
+    name: Image
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.candidate_sha || github.ref }}
+          persist-credentials: false
+      - name: Build and start the image
+        run: |
+          docker build --file apps/main/Dockerfile --tag console-test .
+          bash scripts/test-console-image.sh console-test
 
   native-pipeline-browser:
     name: Native pipeline browser (${{ matrix.suite }})

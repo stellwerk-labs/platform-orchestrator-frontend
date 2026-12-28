@@ -14,6 +14,7 @@ on:
   push:
     branches:
       - main
+      - "qa/**"
   pull_request:
 
 permissions:
@@ -21,7 +22,7 @@ permissions:
   pull-requests: read
 
 env:
-  NODE_VERSION: 22
+  NODE_VERSION: "22.24.0"
   PYTHONDONTWRITEBYTECODE: '1'
   CONSOLE_PUBLIC_RELEASES_ENABLED: ${{ vars.CONSOLE_PUBLIC_RELEASES_ENABLED }}
   RELEASE_FORBIDDEN_LITERAL: ${{ secrets.CONSOLE_FORBIDDEN_LITERAL }}
@@ -151,9 +152,17 @@ jobs:
           pnpm run check-typescript
 
       - name: Test bundled dependency notices with Vite
-        run: |
-          pnpm run test:licenses
-          node --test scripts/verify-runtime-notices.test.mjs
+        run: pnpm run test:licenses
+
+      - name: Install Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: apps/main/server/go.mod
+          cache: false
+
+      - name: Test the web server of the image
+        working-directory: apps/main/server
+        run: go vet ./... && go test -race ./...
 
       - name: Test original-layer, final-tree and binary scanner contracts
         run: |
@@ -267,7 +276,6 @@ jobs:
           bash scripts/install-release-tools.sh "$RUNNER_TEMP/release-tools"
           bash scripts/install-oras.sh "$RUNNER_TEMP/release-tools"
           echo "$RUNNER_TEMP/release-tools" >> "$GITHUB_PATH"
-      - uses: docker/setup-qemu-action@96fe6ef7f33517b61c61be40b68a1882f3264fb8 # v4.0.0
       - uses: docker/setup-buildx-action@37fe631027851001ddb9b187196cc803df7f5f0e # v4.0.0
         with:
           version: v0.38.0

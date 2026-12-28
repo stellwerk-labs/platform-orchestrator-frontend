@@ -43,6 +43,13 @@ updates:
         patterns:
           - 'react-i18next'
           - 'i18next'
+  - package-ecosystem: docker
+    directory: /apps/main
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: 'build'
+      include: 'scope'
   - package-ecosystem: github-actions
     directory: /
     schedule:

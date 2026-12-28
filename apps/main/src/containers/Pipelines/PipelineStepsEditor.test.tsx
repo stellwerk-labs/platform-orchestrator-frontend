@@ -54,19 +54,21 @@ const Editor = () => {
 };
 
 it('adds curl to the selected phase and preserves code-configured query while editing', async () => {
+  const user = userEvent.setup();
   render(<Editor />);
   const preURL = screen.getByRole('textbox', { name: 'URL' });
-  await userEvent.clear(preURL);
-  await userEvent.type(preURL, 'https://example.test/new');
-  await userEvent.click(screen.getByRole('combobox', { name: 'Add after apply step' }));
-  await userEvent.click(screen.getByText('HTTP notification'));
+  await user.clear(preURL);
+  await user.paste('https://example.test/new');
+  await user.click(screen.getByRole('combobox', { name: 'Add after apply step' }));
+  await user.click(screen.getByText('HTTP notification'));
   const [, postURL] = screen.getAllByRole('textbox', { name: 'URL' });
   expect(postURL).toBeVisible();
-  await userEvent.type(postURL!, 'https://example.test/notify');
+  await user.click(postURL!);
+  await user.paste('https://example.test/notify');
   const [, postMethod] = screen.getAllByRole('combobox', { name: 'Method' });
-  await userEvent.click(postMethod!);
-  await userEvent.click(screen.getByText('POST', { selector: '.ant-select-item-option-content' }));
-  await userEvent.click(screen.getByRole('switch', { name: 'Send deployment context' }));
+  await user.click(postMethod!);
+  await user.click(screen.getByText('POST', { selector: '.ant-select-item-option-content' }));
+  await user.click(screen.getByRole('switch', { name: 'Send deployment context' }));
   expect(screen.getAllByRole('switch', { name: 'Stop deployment on request error' })).toHaveLength(
     1,
   );
@@ -94,8 +96,8 @@ it('adds curl to the selected phase and preserves code-configured query while ed
       },
     },
   ]);
-  await userEvent.click(postMethod!);
-  await userEvent.click(screen.getByText('GET', { selector: '.ant-select-item-option-content' }));
+  await user.click(postMethod!);
+  await user.click(screen.getByText('GET', { selector: '.ant-select-item-option-content' }));
   expect(screen.queryByRole('switch', { name: 'Send deployment context' })).not.toBeInTheDocument();
   expect(
     JSON.parse(screen.getByLabelText('Recipe').textContent!).steps[1].parameters,
