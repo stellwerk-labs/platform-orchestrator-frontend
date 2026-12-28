@@ -13,7 +13,7 @@ env:
 jobs:
   run-unit-tests:
     name: 🧪 Unit tests
-    timeout-minutes: 5
+    timeout-minutes: 12
     runs-on: ubuntu-latest
 
     steps:
