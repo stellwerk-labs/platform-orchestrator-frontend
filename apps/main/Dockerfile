@@ -18,7 +18,7 @@ RUN pnpm run build --force
 RUN find apps/main/dist/assets apps/main/dist/images -type f \( -name '*.js' -o -name '*.css' -o -name '*.svg' -o -name '*.json' \) \
     -exec gzip -9kn {} +
 
-FROM --platform=$BUILDPLATFORM golang:1.26.12-alpine3.25@sha256:4d2cf55d41880773be5cf6ad35fbdd53d3555d44e476a7892594482eac973bbe AS server
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.25@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS server
 RUN apk add --no-cache 'busybox>=1.38.0-r13' 'busybox-binsh>=1.38.0-r13' 'ssl_client>=1.38.0-r13'
 ARG TARGETARCH
 WORKDIR /src
