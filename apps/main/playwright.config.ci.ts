@@ -12,7 +12,7 @@ const config: PlaywrightTestConfig = {
   testMatch: '**/playwright/**/?(*.)+(spec|test).[jt]s?(x)',
   workers: 5,
   webServer: {
-    command: 'serve -p 5200 -s dist --no-request-logging',
+    command: 'pnpm exec vite preview --host 127.0.0.1 --port 5200 --strictPort',
     port: 5200,
     timeout: 60000,
     reuseExistingServer: !process.env.CI,

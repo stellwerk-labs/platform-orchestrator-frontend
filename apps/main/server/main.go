@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/signal"
 	"path"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -40,12 +41,22 @@ func main() {
 }
 
 func run() error {
-	files := os.DirFS("/app/build")
+	build, err := os.OpenRoot("/app/build")
+	if err != nil {
+		return err
+	}
+	defer build.Close()
+	files := build.FS()
 	page, err := renderPage(files, os.LookupEnv)
 	if err != nil {
 		return err
 	}
-	server := &http.Server{Addr: ":9000", Handler: newHandler(files, page), ReadHeaderTimeout: 10 * time.Second}
+	server := &http.Server{
+		Addr: ":9000", Handler: newHandler(files, page),
+		ReadHeaderTimeout: 10 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer stop()
 	failed := make(chan error, 1)
@@ -121,13 +132,42 @@ func newHandler(files fs.FS, page []byte) http.Handler {
 func serveFile(w http.ResponseWriter, r *http.Request, files fs.FS, name string) {
 	if isFile(files, name+".gz") {
 		w.Header().Set("Vary", "Accept-Encoding")
-		if strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+		if acceptsGzip(r.Header.Values("Accept-Encoding")) {
 			w.Header().Set("Content-Type", mime.TypeByExtension(path.Ext(name)))
 			w.Header().Set("Content-Encoding", "gzip")
 			name += ".gz"
 		}
 	}
 	http.ServeFileFS(w, r, files, name)
+}
+
+// An explicit gzip coding takes precedence over a wildcard, including gzip;q=0.
+func acceptsGzip(fields []string) bool {
+	gzip, wildcard, identity := -1.0, -1.0, 0.0
+	for coding := range strings.SplitSeq(strings.Join(fields, ","), ",") {
+		name, weight, hasWeight := strings.Cut(coding, ";")
+		quality := 1.0
+		if hasWeight {
+			key, value, ok := strings.Cut(strings.TrimSpace(weight), "=")
+			var err error
+			quality, err = strconv.ParseFloat(strings.TrimSpace(value), 64)
+			if !ok || !strings.EqualFold(strings.TrimSpace(key), "q") || err != nil || !(quality >= 0 && quality <= 1) {
+				quality = 0
+			}
+		}
+		switch strings.ToLower(strings.TrimSpace(name)) {
+		case "gzip":
+			gzip = max(gzip, quality)
+		case "*":
+			wildcard = max(wildcard, quality)
+		case "identity":
+			identity = max(identity, quality)
+		}
+	}
+	if gzip < 0 {
+		gzip = wildcard
+	}
+	return gzip > 0 && gzip >= identity
 }
 
 func isFile(files fs.FS, name string) bool {

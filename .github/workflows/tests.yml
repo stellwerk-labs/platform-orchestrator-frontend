@@ -14,6 +14,7 @@ on:
   push:
     branches:
       - main
+      - "qa/**"
   pull_request:
 
 permissions:
@@ -21,7 +22,7 @@ permissions:
   pull-requests: read
 
 env:
-  NODE_VERSION: 22
+  NODE_VERSION: "22.24.0"
   PYTHONDONTWRITEBYTECODE: '1'
   CONSOLE_PUBLIC_RELEASES_ENABLED: ${{ vars.CONSOLE_PUBLIC_RELEASES_ENABLED }}
   RELEASE_FORBIDDEN_LITERAL: ${{ secrets.CONSOLE_FORBIDDEN_LITERAL }}

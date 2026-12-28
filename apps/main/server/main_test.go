@@ -63,6 +63,7 @@ func TestHandler(t *testing.T) {
 		"robots.txt":           {Data: []byte("User-agent: *"), ModTime: built},
 	}, []byte("rendered")))
 	defer server.Close()
+	server.Client().Transport.(*http.Transport).DisableCompression = true
 	const year, week, never = "public, max-age=31536000", "public, max-age=604800", "no-store"
 	for _, test := range []struct {
 		method, path, encoding string
@@ -75,6 +76,11 @@ func TestHandler(t *testing.T) {
 		{"GET", "/assets", "", 200, "rendered", "text/html; charset=utf-8", never},
 		{"GET", "/assets/app-1a.js", "", 200, "plain script", "text/javascript; charset=utf-8", year},
 		{"GET", "/assets/app-1a.js", "gzip, deflate, br", 200, "compressed script", "text/javascript; charset=utf-8", year},
+		{"GET", "/assets/app-1a.js", "GZip; q=0.5", 200, "compressed script", "text/javascript; charset=utf-8", year},
+		{"GET", "/assets/app-1a.js", "gzip;q=0, *;q=1", 200, "plain script", "text/javascript; charset=utf-8", year},
+		{"GET", "/assets/app-1a.js", "gzip;q=0.5, identity;q=1", 200, "plain script", "text/javascript; charset=utf-8", year},
+		{"GET", "/assets/app-1a.js", "br, *", 200, "compressed script", "text/javascript; charset=utf-8", year},
+		{"GET", "/assets/app-1a.js", "x-gzip", 200, "plain script", "text/javascript; charset=utf-8", year},
 		{"GET", "/images/nav.svg", "gzip", 200, "<svg/>", "image/svg+xml", week},
 		{"GET", "/robots.txt", "", 200, "User-agent: *", "text/plain; charset=utf-8", never},
 		{"GET", "/assets/", "", 404, "", "", ""},
@@ -117,7 +123,7 @@ func request(t *testing.T, server *httptest.Server, method, path, encoding, sinc
 	if err != nil {
 		t.Fatal(err)
 	}
-	request.Header.Set("Accept-Encoding", encoding) // set explicitly, so the client does not decompress by itself
+	request.Header.Set("Accept-Encoding", encoding)
 	if since != "" {
 		request.Header.Set("If-Modified-Since", since)
 	}

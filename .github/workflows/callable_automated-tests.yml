@@ -8,7 +8,7 @@ on:
         type: string
 
 env:
-  NODE_VERSION: 22
+  NODE_VERSION: "22.24.0"
 
 jobs:
   run-unit-tests:
@@ -43,7 +43,7 @@ jobs:
 
       - name: Run unit tests with coverage
         run: |
-          pnpm run test:ci -- --coverage
+          pnpm run test:ci -- --coverage --maxWorkers=2
         env:
           CI: true
           VITE_BASE_URL: http://example.com
@@ -94,10 +94,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Install ${{ matrix.browser }} browser
-        run: npx playwright install --with-deps -- ${{ matrix.browser }}
-
-      - name: Install serve package
-        run: pnpm install -g serve
+        run: pnpm --filter main-app --fail-if-no-match exec playwright install --with-deps ${{ matrix.browser }}
 
       - name: Run production build
         run: pnpm run build

@@ -1,10 +1,13 @@
-FROM --platform=$BUILDPLATFORM node:22.24.0-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e AS base
+FROM --platform=$BUILDPLATFORM node:22.24.0-trixie-slim@sha256:45721e27b64d8e502e2f73c1662ecc4ec1e21da6c750402cbff7b508b4e42298 AS base
 ARG SOURCE_DATE_EPOCH
 ENV PNPM_HOME="/pnpm"
-ENV PATH="$PNPM_HOME:$PATH"
-ADD --checksum=sha256:bd9ec5417641391e0acb3912b2912bd5b0385407a82da94744a7407b567fdb4f https://registry.npmjs.org/pnpm/-/pnpm-10.17.0.tgz /tmp/pnpm.tgz
-RUN --network=none npm install --global --ignore-scripts --offline --no-audit --no-fund /tmp/pnpm.tgz && \
-    rm /tmp/pnpm.tgz && test "$(pnpm --version)" = 10.17.0
+ENV PATH="$PNPM_HOME/bin:$PATH"
+ADD --checksum=sha256:e1e379211d52c551571212c14ec5def5de6634ca3833e522088ae0ef9b796bc9 https://registry.npmjs.org/pnpm/-/pnpm-10.34.10.tgz /tmp/pnpm.tgz
+RUN --network=none rm -rf /usr/local/lib/node_modules /opt/yarn-* && \
+    rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/yarn /usr/local/bin/yarnpkg /usr/local/bin/corepack && \
+    mkdir -p "$PNPM_HOME" && tar -xzf /tmp/pnpm.tgz -C "$PNPM_HOME" --strip-components=1 && \
+    ln -s "$PNPM_HOME/bin/pnpm.cjs" /usr/local/bin/pnpm && \
+    rm /tmp/pnpm.tgz && test "$(pnpm --version)" = 10.34.10
 COPY . /app
 WORKDIR /app
 
@@ -15,7 +18,8 @@ RUN pnpm run build --force
 RUN find apps/main/dist/assets apps/main/dist/images -type f \( -name '*.js' -o -name '*.css' -o -name '*.svg' -o -name '*.json' \) \
     -exec gzip -9kn {} +
 
-FROM --platform=$BUILDPLATFORM golang:1.26.12-alpine3.24@sha256:f473c015711368d851c672cbbffac9492ca04923772cac4ca142e41a1c18f183 AS server
+FROM --platform=$BUILDPLATFORM golang:1.26.12-alpine3.25@sha256:4d2cf55d41880773be5cf6ad35fbdd53d3555d44e476a7892594482eac973bbe AS server
+RUN apk add --no-cache 'busybox>=1.38.0-r13' 'busybox-binsh>=1.38.0-r13' 'ssl_client>=1.38.0-r13'
 ARG TARGETARCH
 WORKDIR /src
 COPY apps/main/server/ ./

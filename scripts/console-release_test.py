@@ -38,9 +38,9 @@ class ReleaseTests(unittest.TestCase):
         stages = [line for line in dockerfile.splitlines() if line.startswith("FROM ")]
         go = re.search(r"(?m)^go (\S+)$", (ROOT / "apps/main/server/go.mod").read_text())[1]
         self.assertEqual(stages, [
-            "FROM --platform=$BUILDPLATFORM node:22.24.0-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e AS base",
+            "FROM --platform=$BUILDPLATFORM node:22.24.0-trixie-slim@sha256:45721e27b64d8e502e2f73c1662ecc4ec1e21da6c750402cbff7b508b4e42298 AS base",
             "FROM base AS build",
-            f"FROM --platform=$BUILDPLATFORM golang:{go}-alpine3.24@sha256:f473c015711368d851c672cbbffac9492ca04923772cac4ca142e41a1c18f183 AS server",
+            f"FROM --platform=$BUILDPLATFORM golang:{go}-alpine3.25@sha256:4d2cf55d41880773be5cf6ad35fbdd53d3555d44e476a7892594482eac973bbe AS server",
             "FROM scratch",
         ])
         self.assertEqual([line for line in dockerfile.splitlines()
